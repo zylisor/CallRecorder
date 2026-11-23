@@ -1,0 +1,26 @@
+package com.sakib.callrecorder
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** Small in-memory state shared between the service and the screens. */
+object AppState {
+    var monitoring by mutableStateOf(false)
+    var recording by mutableStateOf(false)
+    var accessibilityConnected by mutableStateOf(false)
+    var recordingsTick by mutableIntStateOf(0)
+    var resumeTick by mutableIntStateOf(0)
+}
+
+/** Phone numbers reported by the phone-state broadcasts (best effort). */
+object CallInfo {
+    @Volatile var incoming: String? = null
+    @Volatile var outgoing: String? = null
+
+    fun reset() {
+        incoming = null
+        outgoing = null
+    }
+}

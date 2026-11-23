@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Call Recorder</string>
+    <string name="accessibility_description">Lets Call Recorder keep microphone access while a phone call is active. It does not read your screen.</string>
+</resources>
