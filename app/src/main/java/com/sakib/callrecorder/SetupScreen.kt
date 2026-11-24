@@ -130,8 +130,9 @@ fun SetupScreen(onBack: () -> Unit) {
                     "choose the lock icon. This is done by hand. The app cannot do it for you.") {}
 
             Step("9. Finish", "", null,
-                "Starts the 'Ready - waiting for calls' notification. After a phone restart, open this app once " +
-                    "so Android allows the microphone service to start.") {
+                "Starts the recorder. Android also starts a small hidden status entry for it, which you " +
+                    "will not see. After a phone restart, open this app once so Android allows the " +
+                    "microphone service to start.") {
                 Button(onClick = {
                     val p = Prefs(ctx)
                     p.setupDone = true

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2 - status notification fully hidden
+- The "Ready - waiting for calls" notification no longer appears in the notification shade, on the
+  lock screen or in the status bar. Android still gets the entry it requires for a running recorder,
+  so recording keeps working; it is simply not shown. Older visible channels are removed.
+- Setup guide step 9 text updated to match.
+
 ## 1.1.1 - quieter notification, setup guide and fixes
 - The "Ready - waiting for calls" notification is now silent: no sound, no icon in the status bar and
   nothing on the lock screen. A running recorder must keep one notification by Android rules.

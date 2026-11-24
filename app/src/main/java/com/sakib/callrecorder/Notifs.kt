@@ -10,11 +10,13 @@ import androidx.core.app.NotificationCompat
 
 object Notifs {
     /**
-     * IMPORTANCE_MIN is the quietest channel Android allows: no sound, no icon in the status bar,
-     * nothing on the lock screen, and it sits in the collapsed "Silent" part of the shade.
-     * A running foreground service must keep one notification, so it cannot be removed completely.
+     * Android requires every foreground service to post a notification, but it does NOT require that
+     * notification to be visible. A channel with IMPORTANCE_NONE is accepted by startForeground()
+     * while the shade stays clean: the recorder keeps running and nothing is shown to the user.
+     * The channel id is new (not "status" / "status_silent") because Android remembers the
+     * importance of an existing channel and ignores later attempts to change it.
      */
-    const val CH_STATUS = "status_silent"
+    const val CH_STATUS = "status_quiet"
     const val CH_ALERT = "alerts"
     const val ID_STATUS = 1
     const val ID_ALERT = 2
@@ -22,9 +24,9 @@ object Notifs {
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val status = NotificationChannel(
-            CH_STATUS, "Recorder status (silent)", NotificationManager.IMPORTANCE_MIN
+            CH_STATUS, "Recorder status (hidden)", NotificationManager.IMPORTANCE_NONE
         )
-        status.description = "Only keeps Android from stopping the recorder. It makes no sound."
+        status.description = "Hidden on purpose. Android needs it so the recorder is not stopped."
         status.setShowBadge(false)
         status.enableVibration(false)
         status.enableLights(false)
@@ -34,9 +36,10 @@ object Notifs {
         nm.createNotificationChannel(
             NotificationChannel(CH_ALERT, "Alerts", NotificationManager.IMPORTANCE_DEFAULT)
         )
-        // Version 1.1.0 used a louder channel for the same notification. Remove it so the
-        // Android notification settings do not show two entries for one thing.
+        // Older versions used louder channels for the same notification. Remove them so the
+        // Android notification settings do not show three entries for one thing.
         nm.deleteNotificationChannel("status")
+        nm.deleteNotificationChannel("status_silent")
     }
 
     private fun openAppIntent(ctx: Context): PendingIntent {
