@@ -43,8 +43,12 @@ class Prefs(ctx: Context) {
         get() = sp.getString("strategy", Strategy.AUTO) ?: Strategy.AUTO
         set(v) { sp.edit().putString("strategy", v).apply() }
 
+    /**
+     * On by default. Android does not hand a normal app the call's internal mix, so the
+     * microphone can only hear the other person when the loud speaker carries their voice.
+     */
     var speakerAuto: Boolean
-        get() = sp.getBoolean("speakerAuto", false)
+        get() = if (!sp.contains("speakerAuto")) true else sp.getBoolean("speakerAuto", true)
         set(v) { sp.edit().putBoolean("speakerAuto", v).apply() }
 
     var autoDeleteDays: Int

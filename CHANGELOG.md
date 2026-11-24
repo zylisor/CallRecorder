@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.7 - starts at the answer, both voices
+- An outgoing call no longer records from the moment you dial. Recording starts when the other
+  person picks up, so the ring-back tone is gone; Android has no public "answered" event, so the
+  accessibility service reports the call timer appearing on the in-call screen. If that is never
+  seen (another dialer app, accessibility off) recording still starts 12 s after dialling so a call
+  is never lost. Incoming calls start the moment they are answered, as before.
+- Speakerphone auto-on now tries two routes (Android 12+ communication device, then audio-mode +
+  speaker switch) and writes which one worked into the log and the call report.
+- Speakerphone auto-on is on by default. Android gives a normal app no access to the call's
+  internal mix, so the microphone can only hear the other person through the loud speaker.
+- The report now says plainly when only your own side was recorded and why.
+
 ## 1.1.6 - sound is actually captured
 - Cause confirmed on the phone: with the accessibility service ON, a call recorded at real level
   instead of silence. Plain MIC was still muted by the call, VOICE_RECOGNITION was the source that

@@ -28,7 +28,26 @@ class RecorderService : Service() {
     private var gotFirst = false
     private var ringingSeen = false
     private var direction = "unknown"
+    private var waitingAnswer = false
     private val handler = Handler(Looper.getMainLooper())
+
+    companion object {
+        /**
+         * While dialling we wait for the call timer before recording. If the dialer never shows it
+         * (another dialer app, or accessibility switched off) recording still starts after this,
+         * so a call is never lost. Most calls are answered well within it.
+         */
+        private const val ANSWER_FALLBACK_MS = 12_000L
+    }
+
+    private val answerFallback = Runnable {
+        if (waitingAnswer) {
+            waitingAnswer = false
+            CallAnswer.stop()
+            AppLog.d(this, "No answer signal from the dialer - recording from here")
+            startRec()
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -139,18 +158,53 @@ class RecorderService : Service() {
                 direction = "incoming"
             }
             TelephonyManager.CALL_STATE_OFFHOOK -> {
+                // Incoming calls are answered the moment they go off-hook. An outgoing call goes
+                // off-hook while it is still dialling and the ring-back tone is playing, so there
+                // the recording waits for the in-call timer (see waitForAnswer).
                 if (!ringingSeen) {
                     direction = if (first) "unknown" else "outgoing"
+                    waitForAnswer()
+                } else {
+                    startRec()
                 }
-                startRec()
             }
             TelephonyManager.CALL_STATE_IDLE -> {
+                cancelAnswerWait()
                 stopRec()
                 ringingSeen = false
                 direction = "unknown"
                 CallInfo.reset()
             }
         }
+    }
+
+    /** Waits until the other person picks up, then records. */
+    private fun waitForAnswer() {
+        if (engine.isRecording || waitingAnswer) return
+        if (!Prefs(this).autoRecord) {
+            // startRec() logs this and does nothing, exactly as before.
+            startRec()
+            return
+        }
+        waitingAnswer = true
+        AppLog.d(this, "Dialling - recording starts when the call is answered")
+        CallAnswer.waitForAnswer { onAnswered() }
+        handler.removeCallbacks(answerFallback)
+        handler.postDelayed(answerFallback, ANSWER_FALLBACK_MS)
+    }
+
+    private fun onAnswered() {
+        if (!waitingAnswer) return
+        waitingAnswer = false
+        handler.removeCallbacks(answerFallback)
+        AppLog.d(this, "Call answered - starting recording")
+        startRec()
+    }
+
+    private fun cancelAnswerWait() {
+        waitingAnswer = false
+        handler.removeCallbacks(answerFallback)
+        CallAnswer.stop()
     }
 
     private fun startRec() {
@@ -243,6 +297,7 @@ class RecorderService : Service() {
     }
 
     override fun onDestroy() {
+        cancelAnswerWait()
         handler.removeCallbacksAndMessages(null)
         unregisterCallState()
         engine.shutdown()

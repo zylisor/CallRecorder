@@ -157,7 +157,9 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                     strategy == Strategy.ROOT) { strategy = Strategy.ROOT; prefs.strategy = Strategy.ROOT }
                 RowDivider()
                 SwitchRow("Speakerphone automatically",
-                    "Helps the microphone hear the other person. May not work on every phone.", speaker) {
+                    "Android does not let this app record the call's internal sound, so the other " +
+                        "person is only heard through the loud speaker. Keep this on to record both " +
+                        "sides. May not work on every phone.", speaker) {
                     speaker = it
                     prefs.speakerAuto = it
                 }

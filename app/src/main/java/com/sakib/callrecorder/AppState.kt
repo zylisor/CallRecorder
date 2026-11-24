@@ -19,6 +19,34 @@ object AppState {
     var unlocked by mutableStateOf(false)
 }
 
+/**
+ * Set while an outgoing call is still dialling. Android has no public "call answered" event for a
+ * normal app, so the accessibility service reports the moment the in-call screen starts its call
+ * timer, which is the moment the other person picked up. The recorder waits for that and then
+ * starts, so the ring-back tone is not in the file.
+ */
+object CallAnswer {
+    @Volatile var awaiting = false
+    @Volatile private var listener: (() -> Unit)? = null
+
+    fun waitForAnswer(l: () -> Unit) {
+        listener = l
+        awaiting = true
+    }
+
+    fun stop() {
+        awaiting = false
+        listener = null
+    }
+
+    fun onTimerSeen() {
+        if (!awaiting) return
+        val l = listener
+        stop()
+        l?.invoke()
+    }
+}
+
 /** Phone numbers reported by the phone-state broadcasts (best effort). */
 object CallInfo {
     @Volatile var incoming: String? = null

@@ -76,30 +76,49 @@ object Strategy {
 object AudioHelper {
     private var changed = false
     private var previousSpeaker = false
+    private var previousMode = AudioManager.MODE_INVALID
 
+    /**
+     * Turns the loud speaker on for the running call.
+     *
+     * This matters more than it looks: Android does not give a normal app the call's internal
+     * mix, so the microphone only ever hears the other person through the loud speaker. Two
+     * routes are tried, because phones differ: Android 12+ communication device selection first,
+     * then the audio-mode ownership route (take MODE_IN_COMMUNICATION and flip the speaker
+     * switch), which is what works on most Xiaomi builds. If neither takes effect the mode is put
+     * straight back, so a call is never left in a half-changed audio state.
+     */
     @Suppress("DEPRECATION")
     fun enableSpeaker(ctx: Context): Boolean {
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        return try {
+        try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val dev: AudioDeviceInfo? = am.availableCommunicationDevices.firstOrNull {
                     it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
                 }
-                if (dev != null) {
-                    val ok = am.setCommunicationDevice(dev)
-                    changed = ok
-                    ok
-                } else {
-                    false
+                if (dev != null && am.setCommunicationDevice(dev)) {
+                    changed = true
+                    AppLog.d(ctx, "Speakerphone on (communication device accepted)")
+                    return true
                 }
-            } else {
-                previousSpeaker = am.isSpeakerphoneOn
-                am.isSpeakerphoneOn = true
-                changed = true
-                true
+                AppLog.d(ctx, "Communication device rejected, trying audio mode")
             }
+            previousSpeaker = am.isSpeakerphoneOn
+            previousMode = am.mode
+            am.mode = AudioManager.MODE_IN_COMMUNICATION
+            am.isSpeakerphoneOn = true
+            if (am.isSpeakerphoneOn) {
+                changed = true
+                AppLog.d(ctx, "Speakerphone on (audio mode)")
+                return true
+            }
+            if (previousMode != AudioManager.MODE_INVALID) am.mode = previousMode
+            previousMode = AudioManager.MODE_INVALID
+            AppLog.d(ctx, "Speakerphone could not be switched on")
+            return false
         } catch (e: Exception) {
-            false
+            AppLog.d(ctx, "Speakerphone failed: " + e.javaClass.simpleName + " " + e.message)
+            return false
         }
     }
 
@@ -111,8 +130,12 @@ object AudioHelper {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 am.clearCommunicationDevice()
-            } else {
-                am.isSpeakerphoneOn = previousSpeaker
+            }
+            am.isSpeakerphoneOn = previousSpeaker
+            if (previousMode != AudioManager.MODE_INVALID && am.mode != previousMode) {
+                val keep = previousMode
+                previousMode = AudioManager.MODE_INVALID
+                am.mode = keep
             }
         } catch (e: Exception) {
             // ignore
@@ -210,6 +233,9 @@ class CallRecorderEngine(private val ctx: Context) {
         if (prefs.speakerAuto) {
             speakerOn = AudioHelper.enableSpeaker(ctx)
             notes.append("Speakerphone auto-on: " + (if (speakerOn) "done" else "not possible on this phone") + "\n")
+            AppLog.d(ctx, "Speakerphone auto-on: " + speakerOn)
+        } else {
+            notes.append("Speakerphone auto-on is off: only your own voice will be heard.\n")
         }
 
         if (!startFromIdx()) {
@@ -391,7 +417,11 @@ class CallRecorderEngine(private val ctx: Context) {
             )
         }
         if (c.source != MediaRecorder.AudioSource.VOICE_CALL && !speakerOn) {
-            notes.append("Microphone-only recording: the other person may be faint or missing unless speakerphone was on.\n")
+            notes.append(
+                "Only your own side was picked up. Android does not let a normal app record the " +
+                    "call's internal sound, so the other person is heard only through the loud " +
+                    "speaker: turn on Settings > Speakerphone automatically.\n"
+            )
         }
         notes.append("Result: " + quality + ", peak=" + peak + ", active=" + activePct + "%\n")
 
