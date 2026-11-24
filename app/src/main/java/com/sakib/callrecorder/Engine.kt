@@ -23,10 +23,12 @@ object Strategy {
     const val LABEL_B = "B (microphone)"
     const val LABEL_C = "C (root)"
 
+    // MIC comes first on purpose: with the speakerphone on it is the only source that can hear
+    // the other side on phones where call audio capture is not allowed for normal apps.
     private val MIC_SOURCES = listOf(
+        Pair(MediaRecorder.AudioSource.MIC, "MIC"),
         Pair(MediaRecorder.AudioSource.VOICE_RECOGNITION, "VOICE_RECOGNITION"),
-        Pair(MediaRecorder.AudioSource.VOICE_COMMUNICATION, "VOICE_COMMUNICATION"),
-        Pair(MediaRecorder.AudioSource.MIC, "MIC")
+        Pair(MediaRecorder.AudioSource.VOICE_COMMUNICATION, "VOICE_COMMUNICATION")
     )
 
     fun build(ctx: Context, mode: String, notes: StringBuilder): List<Candidate> {
@@ -123,10 +125,10 @@ object AudioHelper {
  */
 class CallRecorderEngine(private val ctx: Context) {
     companion object {
-        private const val SILENT_CHECK_MS = 6000L
+        private const val SILENT_CHECK_MS = 4000L
         private const val POLL_MS = 500L
         private const val ACTIVE_LEVEL = 1000
-        private const val QUIET_PEAK = 2000
+        private const val QUIET_PEAK = 1000
     }
 
     private val prefs = Prefs(ctx)
@@ -135,6 +137,9 @@ class CallRecorderEngine(private val ctx: Context) {
 
     private var recorder: MediaRecorder? = null
     private var file: File? = null
+    // Every source attempt keeps its own file, so one that maxAmplitude wrongly reported as silent
+    // is not thrown away. The best one wins at the end.
+    private val attempts = ArrayList<Pair<File, Candidate>>()
     private var candidates: List<Candidate> = emptyList()
     private var idx = 0
     private var attemptStart = 0L
@@ -197,6 +202,7 @@ class CallRecorderEngine(private val ctx: Context) {
 
         candidates = Strategy.build(ctx, requested, notes)
         idx = 0
+        attempts.clear()
         file = store.newFile(direction, number, callStartWall)
 
         if (prefs.speakerAuto) {
@@ -228,7 +234,9 @@ class CallRecorderEngine(private val ctx: Context) {
     }
 
     private fun begin(c: Candidate): Boolean {
-        val f = file ?: return false
+        // Each source attempt writes its own file, so a wrongly-labelled silent one is not lost.
+        val f = if (idx > 0) store.newFile(direction, number, callStartWall).also { file = it }
+        else (file ?: return false)
         if (c.strategy == Strategy.LABEL_C) {
             notes.append("Root grant attempt: " + RootHelper.tryGrantCapture(ctx.packageName) + "\n")
         }
@@ -255,6 +263,7 @@ class CallRecorderEngine(private val ctx: Context) {
                 e.javaClass.simpleName + " " + e.message + "\n")
             try { r.reset() } catch (e1: Exception) { }
             try { r.release() } catch (e2: Exception) { }
+            if (idx > 0) { try { f.delete() } catch (e3: Exception) { } }
             false
         }
     }
@@ -272,7 +281,9 @@ class CallRecorderEngine(private val ctx: Context) {
             val c = candidates[idx]
             notes.append(c.strategy + " / " + c.sourceName + ": no signal for " +
                 (SILENT_CHECK_MS / 1000) + "s, trying next source.\n")
-            releaseRecorder(true)
+            val kept = file
+            releaseRecorder(false)
+            if (kept != null) attempts.add(kept to c)
             idx++
             if (!startFromIdx()) {
                 isRecording = false
@@ -299,7 +310,6 @@ class CallRecorderEngine(private val ctx: Context) {
         isRecording = false
         handler.removeCallbacks(poll)
 
-        val c = candidates.getOrNull(idx)
         // Measured from the start of the call, not from the last audio source attempt.
         val durationMs = SystemClock.elapsedRealtime() - callStartElapsed
         val r = recorder
@@ -316,23 +326,58 @@ class CallRecorderEngine(private val ctx: Context) {
         }
         AudioHelper.restore(ctx)
 
-        val f = file
-        val size = f?.length() ?: 0L
-        if (f == null || !stoppedOk || size < 1500L) {
-            f?.delete()
-            finishFailure("Recording could not be saved (file too small or stop failed).")
+        // Every attempt is judged by decoding it. maxAmplitude is unreliable for call audio
+        // sources (it reports 0 while the file contains sound), so it is only a fallback.
+        val all = ArrayList<Pair<File, Candidate>>(attempts)
+        val curC = candidates.getOrNull(idx)
+        val curF = file
+        if (curF != null && curC != null) all.add(curF to curC)
+
+        var bestFile: File? = null
+        var bestCand: Candidate? = null
+        var bestLevel = -1
+        for ((af, ac) in all) {
+            if (!af.exists() || af.length() < 1500L) continue
+            val level = AudioProbe.peakOf(af) ?: -1
+            notes.append("Audio check: " + af.name + " (" + ac.sourceName + ") level=" + level + "\n")
+            if (level > bestLevel) {
+                bestLevel = level
+                bestFile = af
+                bestCand = ac
+            }
+        }
+        if (bestFile == null || bestCand == null) {
+            for ((af, _) in all) af.delete()
+            finishFailure(
+                "Recording could not be saved (file too small" +
+                    (if (!stoppedOk) ", stop failed" else "") + ")."
+            )
             return null
         }
+        for ((af, _) in all) if (af != bestFile) af.delete()
 
+        val f = bestFile
+        val c = bestCand
+        val size = f.length()
+        val level = if (bestLevel >= 0) bestLevel else peak
+        peak = maxOf(peak, level)
         val activePct = if (samples > 0) (active * 100) / samples else 0
         val quality = when {
-            peak == 0 -> "SILENT"
-            peak < QUIET_PEAK -> "QUIET"
+            level <= 0 -> "SILENT"
+            level < QUIET_PEAK -> "QUIET"
             else -> "OK"
         }
-        val srcName = c?.sourceName ?: "?"
-        val strat = c?.strategy ?: "?"
-        if (c != null && c.source != MediaRecorder.AudioSource.VOICE_CALL && !speakerOn) {
+        val srcName = c.sourceName
+        val strat = c.strategy
+        if (quality == "SILENT") {
+            notes.append(
+                "Every audio source wrote pure silence. Android only lets the phone maker's own " +
+                    "recorder or an app with the system-only CAPTURE_AUDIO_OUTPUT permission read " +
+                    "call audio; use the built-in MIUI call recorder, or a rooted phone with " +
+                    "Strategy = root.\n"
+            )
+        }
+        if (c.source != MediaRecorder.AudioSource.VOICE_CALL && !speakerOn) {
             notes.append("Microphone-only recording: the other person may be faint or missing unless speakerphone was on.\n")
         }
         notes.append("Result: " + quality + ", peak=" + peak + ", active=" + activePct + "%\n")
@@ -356,6 +401,9 @@ class CallRecorderEngine(private val ctx: Context) {
     private fun finishFailure(reason: String) {
         handler.removeCallbacks(poll)
         releaseRecorder(true)
+        // Throw away the other attempts too, so no orphan files show up in the list.
+        for ((af, _) in attempts) af.delete()
+        attempts.clear()
         AudioHelper.restore(ctx)
         isRecording = false
         notes.append("FAILED: " + reason + "\n")

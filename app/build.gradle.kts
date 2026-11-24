@@ -11,8 +11,8 @@ android {
         applicationId = "com.sakib.callrecorder"
         minSdk = 29
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.1.3"
+        versionCode = 6
+        versionName = "1.1.4"
     }
 
     // Release builds are signed with a real key supplied by CI (base64 secret decoded to

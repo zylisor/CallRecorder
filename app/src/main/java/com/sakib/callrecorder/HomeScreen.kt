@@ -287,7 +287,8 @@ private fun RecordingRow(rec: Rec, store: RecordingStore, onRename: () -> Unit, 
                     Text(sub, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     if (rec.quality == "SILENT" || rec.quality == "QUIET") {
                         Text(
-                            if (rec.quality == "SILENT") "\u26A0 No sound captured" else "\u26A0 Very quiet",
+                            if (rec.quality == "SILENT") "\u26A0 No sound captured - Android blocked call audio"
+                            else "\u26A0 Very quiet",
                             color = scheme.error, style = MaterialTheme.typography.bodySmall
                         )
                     }

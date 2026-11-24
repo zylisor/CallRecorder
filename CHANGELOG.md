@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.4 - silent recordings judged correctly
+- A call is no longer labelled "No sound captured" just because Android's maxAmplitude reading is 0:
+  the finished file is decoded and its real audio level is measured instead.
+- Each audio source attempt now keeps its own file, so an attempt that did capture sound is no
+  longer deleted when the next source is tried. The loudest attempt is kept, the rest removed.
+- MIC is tried first (it is the only source that can hear the other side through the speakerphone
+  on Android 10+), and the switch happens after 4 s instead of 6 s so short calls get a chance.
+- When every source really is silent, the report says why and what can be done about it.
+
+
 ## 1.1.3 - release-signed APK
 - Builds are now release builds signed with a dedicated release key instead of a debug key, and are
   no longer marked debuggable. This is the APK to install from now on; it is what Android expects
