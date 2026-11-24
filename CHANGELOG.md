@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.3 - release-signed APK
+- Builds are now release builds signed with a dedicated release key instead of a debug key, and are
+  no longer marked debuggable. This is the APK to install from now on; it is what Android expects
+  for a normal app install.
+
+
 ## 1.1.2 - status notification fully hidden
 - The "Ready - waiting for calls" notification no longer appears in the notification shade, on the
   lock screen or in the status bar. Android still gets the entry it requires for a running recorder,

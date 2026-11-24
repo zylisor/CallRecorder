@@ -11,9 +11,14 @@ android {
         applicationId = "com.sakib.callrecorder"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.1.2"
+        versionCode = 5
+        versionName = "1.1.3"
     }
+
+    // Release builds are signed with a real key supplied by CI (base64 secret decoded to
+    // app/release.keystore). The key never lives in the repo. Without it the build still works and
+    // falls back to the debug key, so a fresh clone can build.
+    val relStore = System.getenv("RELEASE_STORE_FILE")
 
     signingConfigs {
         getByName("debug") {
@@ -22,11 +27,20 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (relStore != null && file(relStore).exists()) {
+            create("release") {
+                storeFile = file(relStore)
+                storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
