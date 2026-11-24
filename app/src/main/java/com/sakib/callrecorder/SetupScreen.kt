@@ -101,10 +101,11 @@ fun SetupScreen(onBack: () -> Unit) {
                 Button(onClick = { Intents.open(ctx, Intents.appInfo(ctx), false) }) { Text("Open App info") }
             }
 
-            Step("5. Turn on the accessibility service (method A)", if (accOk) "Done" else "Not done", accOk,
-                "Tap the button, find 'Call Recorder' (it may be under 'Downloaded apps' or 'Installed services'), " +
-                    "switch it ON and confirm. It does not read your screen. You can skip this, " +
-                    "but then only microphone recording (method B) is used.") {
+            Step("5. Turn on the accessibility service (needed for sound)", if (accOk) "Done" else "Not done", accOk,
+                "While a call is running Android mutes the microphone for normal apps, so without this " +
+                    "step a call is saved but contains no sound. Tap the button, find 'Call Recorder' " +
+                    "(it may be under 'Downloaded apps' or 'Installed services'), switch it ON and confirm. " +
+                    "It does not read your screen.") {
                 Button(onClick = { Intents.open(ctx, Intents.accessibilitySettings(), false) }) {
                     Text(if (accOk) "Accessibility settings" else "Open Accessibility")
                 }
@@ -132,7 +133,8 @@ fun SetupScreen(onBack: () -> Unit) {
             Step("9. Finish", "", null,
                 "Starts the recorder. Android also starts a small hidden status entry for it, which you " +
                     "will not see. After a phone restart, open this app once so Android allows the " +
-                    "microphone service to start.") {
+                    "microphone service to start. Recordings only have sound when step 5 is done, and " +
+                    "turn on Settings > Speakerphone auto-on so the other side is heard too.") {
                 Button(onClick = {
                     val p = Prefs(ctx)
                     p.setupDone = true

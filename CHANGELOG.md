@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.5 - why calls were silent, and the fix
+- Cause found: while a call is running Android mutes the microphone for a normal app, so every
+  audio source wrote pure digital silence (measured level 0 on MIC, VOICE_RECOGNITION and
+  VOICE_COMMUNICATION). Android allows recording during a call only for an app whose
+  accessibility service is switched on.
+- Setup guide step 5 (accessibility) is now marked as needed for sound instead of optional, and
+  step 9 reminds you of it and of Speakerphone auto-on.
+- The report for a silent call now says whether the accessibility service was off, and what to do.
+- The recording row now reads "No sound captured - turn on Accessibility (Setup step 5)".
+
 ## 1.1.4 - silent recordings judged correctly
 - A call is no longer labelled "No sound captured" just because Android's maxAmplitude reading is 0:
   the finished file is decoded and its real audio level is measured instead.

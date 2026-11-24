@@ -370,11 +370,22 @@ class CallRecorderEngine(private val ctx: Context) {
         val srcName = c.sourceName
         val strat = c.strategy
         if (quality == "SILENT") {
+            val accOn = AppState.accessibilityConnected || Perm.isAccessibilityEnabled(ctx)
             notes.append(
-                "Every audio source wrote pure silence. Android only lets the phone maker's own " +
-                    "recorder or an app with the system-only CAPTURE_AUDIO_OUTPUT permission read " +
-                    "call audio; use the built-in MIUI call recorder, or a rooted phone with " +
-                    "Strategy = root.\n"
+                "Every audio source wrote pure silence. While a phone call is running Android mutes " +
+                    "the microphone for a normal app in the background; only an app whose " +
+                    "accessibility service is switched on is allowed to record then.\n"
+            )
+            if (!accOn) {
+                notes.append(
+                    "Accessibility service is OFF. That is the reason this call is silent: turn it on in " +
+                        "Setup guide step 5 (and allow restricted settings in step 4 if the switch is greyed out).\n"
+                )
+            }
+            notes.append(
+                "Also switch on Setup guide > Speakerphone auto-on, so the microphone can hear the other " +
+                    "side. For clean both-sides audio the phone's own MIUI call recorder, or a rooted phone " +
+                    "with Strategy = root, is still better.\n"
             )
         }
         if (c.source != MediaRecorder.AudioSource.VOICE_CALL && !speakerOn) {
