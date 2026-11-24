@@ -23,11 +23,13 @@ object Strategy {
     const val LABEL_B = "B (microphone)"
     const val LABEL_C = "C (root)"
 
-    // MIC comes first on purpose: with the speakerphone on it is the only source that can hear
-    // the other side on phones where call audio capture is not allowed for normal apps.
+    // VOICE_RECOGNITION comes first. On Android 10+ with the accessibility service on, the call
+    // mutes plain MIC, while VOICE_RECOGNITION still delivers audio; MIC first cost the first 4 s
+    // of every call and threw away the only track that had sound. The other two stay as fallbacks
+    // because a source can fail to start on some phones.
     private val MIC_SOURCES = listOf(
-        Pair(MediaRecorder.AudioSource.MIC, "MIC"),
         Pair(MediaRecorder.AudioSource.VOICE_RECOGNITION, "VOICE_RECOGNITION"),
+        Pair(MediaRecorder.AudioSource.MIC, "MIC"),
         Pair(MediaRecorder.AudioSource.VOICE_COMMUNICATION, "VOICE_COMMUNICATION")
     )
 

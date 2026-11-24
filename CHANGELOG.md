@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.6 - sound is actually captured
+- Cause confirmed on the phone: with the accessibility service ON, a call recorded at real level
+  instead of silence. Plain MIC was still muted by the call, VOICE_RECOGNITION was the source that
+  delivered audio, so it is now tried first. The first 4 s of a call are no longer spent on a
+  source that is muted, and the whole call stays in one file.
+- MIC and VOICE_COMMUNICATION remain as fallbacks if the first source cannot start.
+
 ## 1.1.5 - why calls were silent, and the fix
 - Cause found: while a call is running Android mutes the microphone for a normal app, so every
   audio source wrote pure digital silence (measured level 0 on MIC, VOICE_RECOGNITION and
