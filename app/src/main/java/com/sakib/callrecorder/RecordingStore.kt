@@ -22,7 +22,9 @@ data class Rec(
     val quality: String,
     val speaker: Boolean,
     val notes: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val contact: String = "",
+    val fav: Boolean = false
 )
 
 /** Recordings are plain .m4a files in app-private storage plus one small index.json. */
@@ -65,9 +67,17 @@ class RecordingStore(ctx: Context) {
         saveLocked(list)
     }
 
-    fun rename(id: String, newName: String) = synchronized(LOCK) {
-        val list = loadLocked().map { if (it.id == id) it.copy(name = newName) else it }
+    fun update(id: String, change: (Rec) -> Rec) = synchronized(LOCK) {
+        val list = loadLocked().map { if (it.id == id) change(it) else it }
         saveLocked(list)
+    }
+
+    fun rename(id: String, newName: String) {
+        update(id) { it.copy(name = newName) }
+    }
+
+    fun setFavorite(id: String, fav: Boolean) {
+        update(id) { it.copy(fav = fav) }
     }
 
     fun purgeOld(days: Int) = synchronized(LOCK) {
@@ -148,6 +158,8 @@ class RecordingStore(ctx: Context) {
         o.put("speaker", r.speaker)
         o.put("notes", r.notes)
         o.put("sizeBytes", r.sizeBytes)
+        o.put("contact", r.contact)
+        o.put("fav", r.fav)
         return o
     }
 
@@ -166,7 +178,9 @@ class RecordingStore(ctx: Context) {
             quality = o.optString("quality", "UNKNOWN"),
             speaker = o.optBoolean("speaker", false),
             notes = o.optString("notes", ""),
-            sizeBytes = o.optLong("sizeBytes", 0L)
+            sizeBytes = o.optLong("sizeBytes", 0L),
+            contact = o.optString("contact", ""),
+            fav = o.optBoolean("fav", false)
         )
     }
 }

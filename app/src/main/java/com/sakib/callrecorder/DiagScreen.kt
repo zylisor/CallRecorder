@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +40,7 @@ fun buildReport(ctx: Context): String {
     sb.append("Build: ").append(Build.DISPLAY).append("\n")
     sb.append("Microphone permission: ").append(yn(Perm.has(ctx, Manifest.permission.RECORD_AUDIO))).append("\n")
     sb.append("Phone state permission: ").append(yn(Perm.has(ctx, Manifest.permission.READ_PHONE_STATE))).append("\n")
+    sb.append("Contacts permission: ").append(yn(Perm.has(ctx, Manifest.permission.READ_CONTACTS))).append("\n")
     sb.append("Call log permission: ").append(yn(Perm.has(ctx, Manifest.permission.READ_CALL_LOG))).append("\n")
     if (Build.VERSION.SDK_INT >= 33) {
         sb.append("Notification permission: ").append(yn(Perm.has(ctx, Manifest.permission.POST_NOTIFICATIONS))).append("\n")
@@ -61,6 +63,7 @@ fun buildReport(ctx: Context): String {
     for (r in recs) {
         sb.append(Fmt.date(r.startedAt)).append(" ").append(r.direction)
             .append(" ").append(Fmt.dur(r.durationMs))
+            .append(" | ").append(if (r.contact.isEmpty()) "-" else r.contact)
             .append(" | ").append(r.strategy).append(" / ").append(r.source)
             .append(" | quality=").append(r.quality)
             .append(" peak=").append(r.peak)
@@ -77,29 +80,35 @@ fun DiagScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val report = remember(AppState.resumeTick, AppState.recordingsTick) { buildReport(ctx) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Diagnostics", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Quality SILENT = nothing was captured. QUIET = very low level. " +
-                "OK = sound was captured, but this app cannot tell whether BOTH sides are audible. " +
-                "Always listen to the recording yourself.",
-            style = MaterialTheme.typography.bodySmall
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("call recorder report", report))
-                Toast.makeText(ctx, "Report copied", Toast.LENGTH_SHORT).show()
-            }) { Text("Copy report") }
-            OutlinedButton(onClick = { Intents.shareFile(ctx, AppLog.file(ctx), "text/plain") }) { Text("Share log") }
-            OutlinedButton(onClick = { AppState.resumeTick++ }) { Text("Refresh") }
+    Column(modifier = Modifier.fillMaxSize()) {
+        GradientHeader(title = "Diagnostics", onBack = onBack)
+        Column(modifier = Modifier.weight(1f).navigationBarsPadding().padding(16.dp)) {
+            Text(
+                "Quality SILENT = nothing was captured. QUIET = very low level. " +
+                    "OK = sound was captured, but this app cannot tell whether BOTH sides are audible. " +
+                    "Always listen to the recording yourself.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("call recorder report", report))
+                    Toast.makeText(ctx, "Report copied", Toast.LENGTH_SHORT).show()
+                }) { Text("Copy report") }
+                OutlinedButton(onClick = { Intents.shareFile(ctx, AppLog.file(ctx), "text/plain") }) { Text("Share log") }
+                OutlinedButton(onClick = { AppState.resumeTick++ }) { Text("Refresh") }
+            }
+            Spacer(Modifier.height(8.dp))
+            Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Text(
+                    report,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text(report, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
-        }
-        Spacer(Modifier.height(8.dp))
-        Button(onClick = onBack) { Text("Back") }
     }
 }

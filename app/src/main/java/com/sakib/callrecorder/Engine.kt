@@ -141,6 +141,7 @@ class CallRecorderEngine(private val ctx: Context) {
     private var callStartWall = 0L
     private var direction = "unknown"
     private var number = ""
+    private var contact = ""
     private var peak = 0
     private var samples = 0
     private var active = 0
@@ -164,10 +165,25 @@ class CallRecorderEngine(private val ctx: Context) {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(ctx) else MediaRecorder()
     }
 
-    fun start(dir: String, num: String) {
+    private fun liveText(): String {
+        val who = if (contact.isNotEmpty()) contact else if (number.isNotEmpty()) number else "unknown caller"
+        return who
+    }
+
+    /** Called when the number or name becomes known after the recording already started. */
+    fun updateContact(num: String, name: String) {
+        if (!isRecording) return
+        if (num.isNotEmpty()) number = num
+        if (name.isNotEmpty()) contact = name
+        AppState.liveWith = liveText()
+        Notifs.update(ctx, "Recording: " + liveText())
+    }
+
+    fun start(dir: String, num: String, contactName: String) {
         if (isRecording) return
         direction = dir
         number = num
+        contact = contactName
         callStartWall = System.currentTimeMillis()
         notes.setLength(0)
         requested = prefs.strategy
@@ -192,7 +208,8 @@ class CallRecorderEngine(private val ctx: Context) {
         }
         isRecording = true
         AppState.recording = true
-        Notifs.update(ctx, "Recording call...")
+        AppState.liveWith = liveText()
+        Notifs.update(ctx, "Recording: " + liveText())
         AppLog.d(ctx, "Recording started: " + file?.name)
     }
 
@@ -276,8 +293,8 @@ class CallRecorderEngine(private val ctx: Context) {
         if (deleteFile) file?.delete()
     }
 
-    fun stop() {
-        if (!isRecording) return
+    fun stop(): Rec? {
+        if (!isRecording) return null
         isRecording = false
         handler.removeCallbacks(poll)
 
@@ -302,7 +319,7 @@ class CallRecorderEngine(private val ctx: Context) {
         if (f == null || !stoppedOk || size < 1500L) {
             f?.delete()
             finishFailure("Recording could not be saved (file too small or stop failed).")
-            return
+            return null
         }
 
         val activePct = if (samples > 0) (active * 100) / samples else 0
@@ -322,14 +339,16 @@ class CallRecorderEngine(private val ctx: Context) {
             id = f.name, name = "", startedAt = callStartWall, durationMs = durationMs,
             direction = direction, number = number, strategy = strat, source = srcName,
             peak = peak, activePct = activePct, quality = quality, speaker = speakerOn,
-            notes = notes.toString(), sizeBytes = size
+            notes = notes.toString(), sizeBytes = size, contact = contact
         )
         store.add(rec)
         prefs.lastReport = buildReport(rec.quality)
         AppLog.d(ctx, "Recording saved: " + f.name + " quality=" + quality + " peak=" + peak)
         AppState.recording = false
+        AppState.liveWith = ""
         AppState.recordingsTick++
         Notifs.update(ctx, "Ready - waiting for calls")
+        return rec
     }
 
     private fun finishFailure(reason: String) {
@@ -342,11 +361,12 @@ class CallRecorderEngine(private val ctx: Context) {
         prefs.lastError = reason
         AppLog.d(ctx, "Recording failed: " + reason)
         AppState.recording = false
+        AppState.liveWith = ""
         Notifs.update(ctx, "Ready - waiting for calls")
     }
 
     private fun buildReport(result: String): String {
-        return "Call at " + Fmt.date(callStartWall) + " (" + direction + ", number=" +
+        return "Call at " + Fmt.date(callStartWall) + " (" + direction + ", contact=" + (if (contact.isEmpty()) "-" else contact) + ", number=" +
             (if (number.isEmpty()) "unknown" else number) + ")\n" +
             "Strategy setting: " + requested + "\n" + notes.toString() + "Overall: " + result + "\n"
     }

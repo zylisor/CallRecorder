@@ -10,6 +10,12 @@ You do NOT need Android Studio. GitHub builds the APK for you.
 
 ---
 
+## Updating from an older version
+
+If the repository already exists: unzip the new ZIP, copy ALL files over the old ones in your repo
+folder (replace everything, including the `app/src` folder), then commit and push. GitHub builds
+a new APK. Install it over the old app. Your recordings and settings are kept.
+
 ## Step 1: Create the GitHub repository
 
 1. Open https://github.com and sign in.

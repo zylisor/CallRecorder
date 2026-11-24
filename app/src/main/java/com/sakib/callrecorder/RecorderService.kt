@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.telephony.PhoneStateListener
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
@@ -26,6 +28,7 @@ class RecorderService : Service() {
     private var gotFirst = false
     private var ringingSeen = false
     private var direction = "unknown"
+    private val handler = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -161,34 +164,92 @@ class RecorderService : Service() {
             prefs.lastError = "Microphone permission missing"
             return
         }
-        val num = when (direction) {
+        if (!tryStart()) {
+            // The number can arrive a moment late. Check once more.
+            handler.postDelayed({
+                if (lastState == TelephonyManager.CALL_STATE_OFFHOOK && !engine.isRecording) {
+                    tryStart()
+                } else if (engine.isRecording) {
+                    refreshContact()
+                }
+            }, 2500)
+        } else {
+            val num = currentNumber()
+            if (num.isEmpty()) {
+                handler.postDelayed({ refreshContact() }, 2500)
+            }
+        }
+    }
+
+    private fun currentNumber(): String {
+        return when (direction) {
             "incoming" -> CallInfo.incoming
             "outgoing" -> CallInfo.outgoing
             else -> CallInfo.incoming ?: CallInfo.outgoing
         } ?: ""
-        engine.start(direction, num)
+    }
+
+    private fun tryStart(): Boolean {
+        val num = currentNumber()
+        val contact = Contacts.nameFor(this, num) ?: ""
+        if (!Rules.shouldRecord(this, direction, num, contact)) {
+            AppLog.d(this, "Rules say: do not record this call")
+            return false
+        }
+        engine.start(direction, num, contact)
+        return engine.isRecording
+    }
+
+    private fun refreshContact() {
+        if (!engine.isRecording) return
+        val num = currentNumber()
+        if (num.isNotEmpty()) {
+            engine.updateContact(num, Contacts.nameFor(this, num) ?: "")
+        }
     }
 
     private fun stopRec() {
-        engine.stop()
-        Prefs(this).purgeIfNeeded(this)
+        val rec = engine.stop()
+        if (rec != null) fixFromCallLog(rec)
+        val days = Prefs(this).autoDeleteDays
+        if (days > 0) {
+            RecordingStore(this).purgeOld(days)
+            AppState.recordingsTick++
+        }
+    }
+
+    /** After the call, fills in missing number, name or direction from the phone's call log. */
+    private fun fixFromCallLog(rec: Rec) {
+        if (!Perm.has(this, Manifest.permission.READ_CALL_LOG)) return
+        if (rec.number.isNotEmpty() && rec.contact.isNotEmpty() && rec.direction != "unknown") return
+        val appCtx = applicationContext
+        Handler(Looper.getMainLooper()).postDelayed({
+            val row = CallLogHelper.find(appCtx, rec.startedAt)
+            if (row != null) {
+                val store = RecordingStore(appCtx)
+                store.update(rec.id) { old ->
+                    val newNumber = if (old.number.isEmpty()) row.number else old.number
+                    var newName = old.contact
+                    if (newName.isEmpty()) {
+                        newName = row.name
+                        if (newName.isEmpty()) newName = Contacts.nameFor(appCtx, newNumber) ?: ""
+                    }
+                    val newDir = if (old.direction == "unknown") row.direction else old.direction
+                    old.copy(number = newNumber, contact = newName, direction = newDir)
+                }
+                AppState.recordingsTick++
+            }
+        }, 3000)
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         unregisterCallState()
         engine.shutdown()
         AppState.monitoring = false
         AppState.recording = false
         AppLog.d(this, "Service stopped")
         super.onDestroy()
-    }
-
-    private fun Prefs.purgeIfNeeded(ctx: Context) {
-        val days = autoDeleteDays
-        if (days > 0) {
-            RecordingStore(ctx).purgeOld(days)
-            AppState.recordingsTick++
-        }
     }
 }
 

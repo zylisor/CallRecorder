@@ -2,42 +2,58 @@ package com.sakib.callrecorder
 
 import android.Manifest
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 
-enum class Screen { HOME, SETUP, SETTINGS, DIAG }
+enum class Screen { HOME, SETTINGS, SETUP, DIAG, HELP, LIST_SELECTED, LIST_IGNORED }
 
 class MainActivity : ComponentActivity() {
+    private var stoppedAt = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         Notifs.ensureChannels(this)
+        val prefs = Prefs(this)
+        AppState.themeMode = prefs.theme
+        AppState.locked = prefs.lockEnabled && prefs.pinHash.isNotEmpty()
         autoStartMonitoring()
-        RecordingStore(this).purgeOld(Prefs(this).autoDeleteDays)
+        RecordingStore(this).purgeOld(prefs.autoDeleteDays)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme()) {
+            AppTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
-                        AppRoot()
-                    }
+                    if (AppState.locked) LockScreen() else AppRoot()
                 }
             }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stoppedAt = SystemClock.elapsedRealtime()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val prefs = Prefs(this)
+        if (stoppedAt > 0L && prefs.lockEnabled && prefs.pinHash.isNotEmpty() &&
+            SystemClock.elapsedRealtime() - stoppedAt > 30_000L
+        ) {
+            AppState.locked = true
         }
     }
 
@@ -65,14 +81,24 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppRoot() {
     val ctx = LocalContext.current
-    var screen by remember {
-        mutableStateOf(if (Prefs(ctx).setupDone) Screen.HOME else Screen.SETUP)
+    val stack = remember {
+        val s = mutableStateListOf(Screen.HOME)
+        if (!Prefs(ctx).setupDone) s.add(Screen.SETUP)
+        s
     }
-    BackHandler(enabled = screen != Screen.HOME) { screen = Screen.HOME }
-    when (screen) {
-        Screen.HOME -> HomeScreen(onNav = { screen = it })
-        Screen.SETUP -> SetupScreen(onBack = { screen = Screen.HOME })
-        Screen.SETTINGS -> SettingsScreen(onBack = { screen = Screen.HOME })
-        Screen.DIAG -> DiagScreen(onBack = { screen = Screen.HOME })
+    val current = stack[stack.lastIndex]
+    val push: (Screen) -> Unit = { stack.add(it) }
+    val pop: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+
+    BackHandler(enabled = stack.size > 1) { pop() }
+
+    when (current) {
+        Screen.HOME -> HomeScreen(nav = push)
+        Screen.SETTINGS -> SettingsScreen(nav = push, onBack = pop)
+        Screen.SETUP -> SetupScreen(onBack = pop)
+        Screen.DIAG -> DiagScreen(onBack = pop)
+        Screen.HELP -> HelpScreen(onBack = pop)
+        Screen.LIST_SELECTED -> ContactListScreen(kind = "selected", onBack = pop)
+        Screen.LIST_IGNORED -> ContactListScreen(kind = "ignored", onBack = pop)
     }
 }

@@ -9,9 +9,12 @@ import androidx.compose.runtime.setValue
 object AppState {
     var monitoring by mutableStateOf(false)
     var recording by mutableStateOf(false)
+    var liveWith by mutableStateOf("")
     var accessibilityConnected by mutableStateOf(false)
     var recordingsTick by mutableIntStateOf(0)
     var resumeTick by mutableIntStateOf(0)
+    var themeMode by mutableStateOf("dark")
+    var locked by mutableStateOf(false)
 }
 
 /** Phone numbers reported by the phone-state broadcasts (best effort). */
