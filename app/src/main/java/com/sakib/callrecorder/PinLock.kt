@@ -67,6 +67,7 @@ fun LockScreen() {
         Button(onClick = {
             if (Pin.check(ctx, pin)) {
                 AppState.locked = false
+                AppState.unlocked = true
                 pin = ""
             } else {
                 wrong = true

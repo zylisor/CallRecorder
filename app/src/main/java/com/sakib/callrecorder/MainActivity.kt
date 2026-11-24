@@ -27,7 +27,8 @@ class MainActivity : ComponentActivity() {
         Notifs.ensureChannels(this)
         val prefs = Prefs(this)
         AppState.themeMode = prefs.theme
-        AppState.locked = prefs.lockEnabled && prefs.pinHash.isNotEmpty()
+        // Only lock on a fresh start, not when the screen is recreated (for example on rotation).
+        AppState.locked = prefs.lockEnabled && prefs.pinHash.isNotEmpty() && !AppState.unlocked
         autoStartMonitoring()
         RecordingStore(this).purgeOld(prefs.autoDeleteDays)
         setContent {
@@ -54,6 +55,7 @@ class MainActivity : ComponentActivity() {
             SystemClock.elapsedRealtime() - stoppedAt > 30_000L
         ) {
             AppState.locked = true
+            AppState.unlocked = false
         }
     }
 

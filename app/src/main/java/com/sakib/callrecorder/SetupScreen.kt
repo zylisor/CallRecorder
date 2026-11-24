@@ -32,7 +32,9 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SetupScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val tick = AppState.resumeTick   // re-check statuses whenever the app comes back to the screen
+    // Reading this state makes every card re-check its permission when the app comes back.
+    @Suppress("UNUSED_VARIABLE")
+    val tick = AppState.resumeTick
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         AppState.resumeTick++
     }
@@ -56,7 +58,7 @@ fun SetupScreen(onBack: () -> Unit) {
                 .padding(16.dp)
         ) {
             Text(
-                "Go through the steps from top to bottom. Come back to this screen any time. (check #" + tick + ")",
+                "Go through the steps from top to bottom. You can come back to this screen at any time.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -64,7 +66,7 @@ fun SetupScreen(onBack: () -> Unit) {
 
             Step("1. Microphone and phone permission", if (coreOk) "Done" else "Not done", coreOk,
                 "Needed to record and to see when a call starts and ends.") {
-                Button(onClick = {
+                if (coreOk) GrantedLabel() else Button(onClick = {
                     launcher.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_PHONE_STATE))
                 }) { Text("Allow") }
             }
@@ -73,19 +75,19 @@ fun SetupScreen(onBack: () -> Unit) {
                 if (notifNeeded) "Android needs this to show the 'recording' notification."
                 else "Not needed on this Android version.") {
                 if (notifNeeded) {
-                    Button(onClick = { launcher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) }) { Text("Allow") }
+                    if (notifOk) GrantedLabel()
+                    else Button(onClick = { launcher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) }) { Text("Allow") }
                 }
             }
 
             Step("3. Names and numbers (recommended)", if (namesOk) "Done" else "Not done (optional)", namesOk,
                 "Lets the app show the name of the person you are talking to, and put their number in the file name. " +
                     "Also needed for 'Who to record' lists.") {
-                OutlinedButton(onClick = {
+                if (namesOk) GrantedLabel() else OutlinedButton(onClick = {
                     launcher.launch(
                         arrayOf(
                             Manifest.permission.READ_CONTACTS,
-                            Manifest.permission.READ_CALL_LOG,
-                            Manifest.permission.PROCESS_OUTGOING_CALLS
+                            Manifest.permission.READ_CALL_LOG
                         )
                     )
                 }) { Text("Allow") }
@@ -103,13 +105,16 @@ fun SetupScreen(onBack: () -> Unit) {
                 "Tap the button, find 'Call Recorder' (it may be under 'Downloaded apps' or 'Installed services'), " +
                     "switch it ON and confirm. It does not read your screen. You can skip this, " +
                     "but then only microphone recording (method B) is used.") {
-                Button(onClick = { Intents.open(ctx, Intents.accessibilitySettings(), false) }) { Text("Open Accessibility") }
+                Button(onClick = { Intents.open(ctx, Intents.accessibilitySettings(), false) }) {
+                    Text(if (accOk) "Accessibility settings" else "Open Accessibility")
+                }
             }
 
             Step("6. Battery: No restrictions", if (batteryOk) "Done" else "Not done", batteryOk,
                 "Stops Android from killing the recorder. On Xiaomi also set 'No restrictions' on the Xiaomi page.") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { Intents.open(ctx, Intents.ignoreBattery(ctx)) }) { Text("Allow") }
+                    if (batteryOk) GrantedLabel()
+                    else Button(onClick = { Intents.open(ctx, Intents.ignoreBattery(ctx)) }) { Text("Allow") }
                     OutlinedButton(onClick = { Intents.open(ctx, Intents.xiaomiBattery(ctx)) }) { Text("Xiaomi page") }
                 }
             }
@@ -139,6 +144,16 @@ fun SetupScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+/** Shown in place of the Allow button once the step is done. */
+@Composable
+private fun GrantedLabel() {
+    Text(
+        "\u2713 Granted",
+        color = MaterialTheme.colorScheme.tertiary,
+        style = MaterialTheme.typography.titleSmall
+    )
 }
 
 @Composable

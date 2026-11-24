@@ -138,6 +138,7 @@ class CallRecorderEngine(private val ctx: Context) {
     private var candidates: List<Candidate> = emptyList()
     private var idx = 0
     private var attemptStart = 0L
+    private var callStartElapsed = 0L
     private var callStartWall = 0L
     private var direction = "unknown"
     private var number = ""
@@ -185,6 +186,7 @@ class CallRecorderEngine(private val ctx: Context) {
         number = num
         contact = contactName
         callStartWall = System.currentTimeMillis()
+        callStartElapsed = SystemClock.elapsedRealtime()
         notes.setLength(0)
         requested = prefs.strategy
         peak = 0
@@ -243,9 +245,8 @@ class CallRecorderEngine(private val ctx: Context) {
             r.start()
             recorder = r
             attemptStart = SystemClock.elapsedRealtime()
-            peak = 0
-            samples = 0
-            active = 0
+            // peak / samples / active are NOT reset here: they describe the whole call,
+            // even when the engine switches to another audio source halfway.
             verified = false
             notes.append("Started: " + c.strategy + " / " + c.sourceName + "\n")
             true
@@ -299,7 +300,8 @@ class CallRecorderEngine(private val ctx: Context) {
         handler.removeCallbacks(poll)
 
         val c = candidates.getOrNull(idx)
-        val durationMs = SystemClock.elapsedRealtime() - attemptStart
+        // Measured from the start of the call, not from the last audio source attempt.
+        val durationMs = SystemClock.elapsedRealtime() - callStartElapsed
         val r = recorder
         recorder = null
         var stoppedOk = true

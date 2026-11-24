@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1 - quieter notification, setup guide and fixes
+- The "Ready - waiting for calls" notification is now silent: no sound, no icon in the status bar and
+  nothing on the lock screen. A running recorder must keep one notification by Android rules.
+- Setup guide: an "Allow" button is replaced by a green "Granted" mark as soon as the permission is
+  given, so it is clear that the step is finished. Battery: No restrictions does the same.
+- Setup guide: removed the leftover "(check #N)" text from the intro.
+- Fixed: recordings showed a too short length when the app had switched audio source during the call.
+- Fixed: the quality and "active" percentage only described the last audio source, not the whole call.
+- Fixed: the app asked for the PIN again when the screen was rotated.
+
 ## 1.1.0 - new look, contact names, themes
 - New design: pink gradient header, Incoming / Outgoing / Favourite tabs, rounded cards, search.
 - Two themes: Dark pink (default) and White. Also "Follow phone". Change in Settings > Appearance.

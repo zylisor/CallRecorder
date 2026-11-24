@@ -15,6 +15,8 @@ object AppState {
     var resumeTick by mutableIntStateOf(0)
     var themeMode by mutableStateOf("dark")
     var locked by mutableStateOf(false)
+    /** True once the PIN was entered in this process, so rotating the screen does not lock again. */
+    var unlocked by mutableStateOf(false)
 }
 
 /** Phone numbers reported by the phone-state broadcasts (best effort). */
