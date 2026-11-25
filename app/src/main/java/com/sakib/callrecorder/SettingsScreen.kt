@@ -35,6 +35,8 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
     var lockOn by remember { mutableStateOf(prefs.lockEnabled) }
     var strategy by remember { mutableStateOf(prefs.strategy) }
     var speaker by remember { mutableStateOf(prefs.speakerAuto) }
+    var trim by remember { mutableStateOf(prefs.trimRing) }
+    var dropUn by remember { mutableStateOf(prefs.dropUnanswered) }
     var days by remember { mutableIntStateOf(prefs.autoDeleteDays) }
     var showPin by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
@@ -159,9 +161,23 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                 SwitchRow("Speakerphone automatically",
                     "Android does not let this app record the call's internal sound, so the other " +
                         "person is only heard through the loud speaker. Keep this on to record both " +
-                        "sides. May not work on every phone.", speaker) {
+                        "sides. It also turns the call volume up while recording. On Android 12 and newer the phone app may " +
+                        "refuse this; then tap the loud-speaker button on the call screen yourself.", speaker) {
                     speaker = it
                     prefs.speakerAuto = it
+                }
+                RowDivider()
+                SwitchRow("Cut the ringing from outgoing calls",
+                    "An outgoing call is recorded from dialling, then the ringing is cut off after the call " +
+                        "using the talk time in your call log. Needs the call log permission (Setup step 3).", trim) {
+                    trim = it
+                    prefs.trimRing = it
+                }
+                RowDivider()
+                SwitchRow("Delete outgoing calls nobody answered",
+                    "If the other person never picked up, the recording would only be ringing, so it is removed.", dropUn) {
+                    dropUn = it
+                    prefs.dropUnanswered = it
                 }
                 RowDivider()
                 CardLabel("Auto-delete recordings")

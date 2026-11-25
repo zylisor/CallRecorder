@@ -31,6 +31,9 @@ data class Rec(
 class RecordingStore(ctx: Context) {
     companion object {
         private val LOCK = Any()
+
+        /** Files of the call that is being recorded right now. */
+        val active: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
     }
 
     val dir: File = File(ctx.applicationContext.filesDir, "recordings").also { it.mkdirs() }
@@ -113,7 +116,7 @@ class RecordingStore(ctx: Context) {
         val known = result.map { it.id }.toSet()
         val files = dir.listFiles() ?: emptyArray()
         for (f in files) {
-            if (f.isFile && f.name.endsWith(".m4a") && f.name !in known) {
+            if (f.isFile && f.name.endsWith(".m4a") && f.name !in known && f.name !in active) {
                 result.add(
                     Rec(
                         id = f.name, name = "", startedAt = f.lastModified(), durationMs = 0,

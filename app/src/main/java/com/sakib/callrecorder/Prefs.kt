@@ -51,6 +51,16 @@ class Prefs(ctx: Context) {
         get() = if (!sp.contains("speakerAuto")) true else sp.getBoolean("speakerAuto", true)
         set(v) { sp.edit().putBoolean("speakerAuto", v).apply() }
 
+    /** Cut the ringing off outgoing calls after the call (uses the call log). */
+    var trimRing: Boolean
+        get() = sp.getBoolean("trimRing", true)
+        set(v) { sp.edit().putBoolean("trimRing", v).apply() }
+
+    /** Remove an outgoing recording when nobody answered (it would only be ringing). */
+    var dropUnanswered: Boolean
+        get() = sp.getBoolean("dropUnanswered", true)
+        set(v) { sp.edit().putBoolean("dropUnanswered", v).apply() }
+
     var autoDeleteDays: Int
         get() = sp.getInt("autoDeleteDays", 0)
         set(v) { sp.edit().putInt("autoDeleteDays", v).apply() }

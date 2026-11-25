@@ -16,8 +16,9 @@ import kotlin.math.abs
  * Returns null when the file cannot be decoded (then the caller falls back to maxAmplitude).
  */
 object AudioProbe {
-    private const val MAX_MS = 2500L
-    private const val GUARD_LOOPS = 3000
+    private const val MAX_MS = 60_000L
+    private const val EARLY_PEAK = 3000
+    private const val GUARD_LOOPS = 12000
 
     fun peakOf(file: File): Int? {
         if (!file.exists() || file.length() < 1500L) return null
@@ -85,6 +86,7 @@ object AudioProbe {
                             }
                         }
                         dec.releaseOutputBuffer(outIdx, false)
+                        if (peak >= EARLY_PEAK) break
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
                         if (info.presentationTimeUs > stopAtUs) break
                     }

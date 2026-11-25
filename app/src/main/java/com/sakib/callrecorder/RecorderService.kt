@@ -28,26 +28,8 @@ class RecorderService : Service() {
     private var gotFirst = false
     private var ringingSeen = false
     private var direction = "unknown"
-    private var waitingAnswer = false
+    private var logMark = 0L
     private val handler = Handler(Looper.getMainLooper())
-
-    companion object {
-        /**
-         * While dialling we wait for the call timer before recording. If the dialer never shows it
-         * (another dialer app, or accessibility switched off) recording still starts after this,
-         * so a call is never lost. Most calls are answered well within it.
-         */
-        private const val ANSWER_FALLBACK_MS = 12_000L
-    }
-
-    private val answerFallback = Runnable {
-        if (waitingAnswer) {
-            waitingAnswer = false
-            CallAnswer.stop()
-            AppLog.d(this, "No answer signal from the dialer - recording from here")
-            startRec()
-        }
-    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -158,53 +140,22 @@ class RecorderService : Service() {
                 direction = "incoming"
             }
             TelephonyManager.CALL_STATE_OFFHOOK -> {
-                // Incoming calls are answered the moment they go off-hook. An outgoing call goes
-                // off-hook while it is still dialling and the ring-back tone is playing, so there
-                // the recording waits for the in-call timer (see waitForAnswer).
+                // Incoming call: off-hook means the user just answered, so recording starts at the
+                // answer. Outgoing call: Android reports off-hook while it is still dialling and has
+                // no public "answered" event, so recording starts now and the ringing is cut off
+                // after the call using the talk time from the call log (see PostCall).
                 if (!ringingSeen) {
                     direction = if (first) "unknown" else "outgoing"
-                    waitForAnswer()
-                } else {
-                    startRec()
                 }
+                startRec()
             }
             TelephonyManager.CALL_STATE_IDLE -> {
-                cancelAnswerWait()
                 stopRec()
                 ringingSeen = false
                 direction = "unknown"
                 CallInfo.reset()
             }
         }
-    }
-
-    /** Waits until the other person picks up, then records. */
-    private fun waitForAnswer() {
-        if (engine.isRecording || waitingAnswer) return
-        if (!Prefs(this).autoRecord) {
-            // startRec() logs this and does nothing, exactly as before.
-            startRec()
-            return
-        }
-        waitingAnswer = true
-        AppLog.d(this, "Dialling - recording starts when the call is answered")
-        CallAnswer.waitForAnswer { onAnswered() }
-        handler.removeCallbacks(answerFallback)
-        handler.postDelayed(answerFallback, ANSWER_FALLBACK_MS)
-    }
-
-    private fun onAnswered() {
-        if (!waitingAnswer) return
-        waitingAnswer = false
-        handler.removeCallbacks(answerFallback)
-        AppLog.d(this, "Call answered - starting recording")
-        startRec()
-    }
-
-    private fun cancelAnswerWait() {
-        waitingAnswer = false
-        handler.removeCallbacks(answerFallback)
-        CallAnswer.stop()
     }
 
     private fun startRec() {
@@ -218,6 +169,7 @@ class RecorderService : Service() {
             prefs.lastError = "Microphone permission missing"
             return
         }
+        if (!engine.isRecording) logMark = CallLogHelper.newestDate(this)
         if (!tryStart()) {
             // The number can arrive a moment late. Check once more.
             handler.postDelayed({
@@ -264,7 +216,7 @@ class RecorderService : Service() {
 
     private fun stopRec() {
         val rec = engine.stop()
-        if (rec != null) fixFromCallLog(rec)
+        if (rec != null) PostCall.schedule(applicationContext, rec, logMark)
         val days = Prefs(this).autoDeleteDays
         if (days > 0) {
             RecordingStore(this).purgeOld(days)
@@ -272,32 +224,7 @@ class RecorderService : Service() {
         }
     }
 
-    /** After the call, fills in missing number, name or direction from the phone's call log. */
-    private fun fixFromCallLog(rec: Rec) {
-        if (!Perm.has(this, Manifest.permission.READ_CALL_LOG)) return
-        if (rec.number.isNotEmpty() && rec.contact.isNotEmpty() && rec.direction != "unknown") return
-        val appCtx = applicationContext
-        Handler(Looper.getMainLooper()).postDelayed({
-            val row = CallLogHelper.find(appCtx, rec.startedAt)
-            if (row != null) {
-                val store = RecordingStore(appCtx)
-                store.update(rec.id) { old ->
-                    val newNumber = if (old.number.isEmpty()) row.number else old.number
-                    var newName = old.contact
-                    if (newName.isEmpty()) {
-                        newName = row.name
-                        if (newName.isEmpty()) newName = Contacts.nameFor(appCtx, newNumber) ?: ""
-                    }
-                    val newDir = if (old.direction == "unknown") row.direction else old.direction
-                    old.copy(number = newNumber, contact = newName, direction = newDir)
-                }
-                AppState.recordingsTick++
-            }
-        }, 3000)
-    }
-
     override fun onDestroy() {
-        cancelAnswerWait()
         handler.removeCallbacksAndMessages(null)
         unregisterCallState()
         engine.shutdown()

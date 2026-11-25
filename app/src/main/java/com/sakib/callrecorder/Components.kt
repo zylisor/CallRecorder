@@ -51,7 +51,7 @@ fun GradientHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (onBack != null) {
-                IconButton(onClick = onBack) { Text("\u2190", color = Color.White, fontSize = 26.sp) }
+                IconButton(onClick = onBack) { AppIcon(Ico.BACK, Color.White, 24.dp) }
             } else if (leading != null) {
                 leading()
             } else {
@@ -149,7 +149,7 @@ fun LinkRow(title: String, desc: String, onClick: () -> Unit) {
                 Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Text("\u203A", fontSize = 28.sp, color = MaterialTheme.colorScheme.primary)
+        AppIcon(Ico.CHEVRON, MaterialTheme.colorScheme.primary, 22.dp)
     }
 }
 

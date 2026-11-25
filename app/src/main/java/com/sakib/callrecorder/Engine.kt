@@ -76,69 +76,96 @@ object Strategy {
 object AudioHelper {
     private var changed = false
     private var previousSpeaker = false
-    private var previousMode = AudioManager.MODE_INVALID
+    private var volumeRaised = false
+    private var previousVolume = 0
+
+    @Suppress("DEPRECATION")
+    fun isSpeakerOn(ctx: Context): Boolean {
+        val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val d = am.communicationDevice
+                (d != null && d.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) || am.isSpeakerphoneOn
+            } else {
+                am.isSpeakerphoneOn
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
 
     /**
-     * Turns the loud speaker on for the running call.
+     * Turns the loud speaker on for the running call and turns the call volume up.
      *
-     * This matters more than it looks: Android does not give a normal app the call's internal
-     * mix, so the microphone only ever hears the other person through the loud speaker. Two
-     * routes are tried, because phones differ: Android 12+ communication device selection first,
-     * then the audio-mode ownership route (take MODE_IN_COMMUNICATION and flip the speaker
-     * switch), which is what works on most Xiaomi builds. If neither takes effect the mode is put
-     * straight back, so a call is never left in a half-changed audio state.
+     * Android does not give a normal app the call's internal mix, so the microphone can only hear
+     * the other person through the loud speaker, and the louder it is the better. The audio MODE
+     * of the call is never touched: changing it during a real call can cut the sound for the
+     * person on the other end.
      */
     @Suppress("DEPRECATION")
     fun enableSpeaker(ctx: Context): Boolean {
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         try {
+            if (!changed) previousSpeaker = am.isSpeakerphoneOn
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val dev: AudioDeviceInfo? = am.availableCommunicationDevices.firstOrNull {
                     it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
                 }
                 if (dev != null && am.setCommunicationDevice(dev)) {
                     changed = true
-                    AppLog.d(ctx, "Speakerphone on (communication device accepted)")
-                    return true
+                    AppLog.d(ctx, "Speaker: communication device accepted")
                 }
-                AppLog.d(ctx, "Communication device rejected, trying audio mode")
             }
-            previousSpeaker = am.isSpeakerphoneOn
-            previousMode = am.mode
-            am.mode = AudioManager.MODE_IN_COMMUNICATION
-            am.isSpeakerphoneOn = true
-            if (am.isSpeakerphoneOn) {
+            if (!isSpeakerOn(ctx)) {
+                am.isSpeakerphoneOn = true
                 changed = true
-                AppLog.d(ctx, "Speakerphone on (audio mode)")
-                return true
+                AppLog.d(ctx, "Speaker: speakerphone switch used")
             }
-            if (previousMode != AudioManager.MODE_INVALID) am.mode = previousMode
-            previousMode = AudioManager.MODE_INVALID
-            AppLog.d(ctx, "Speakerphone could not be switched on")
-            return false
+            raiseVolume(ctx, am)
+            val on = isSpeakerOn(ctx)
+            AppLog.d(ctx, "Speaker is " + (if (on) "ON" else "still OFF"))
+            return on
         } catch (e: Exception) {
             AppLog.d(ctx, "Speakerphone failed: " + e.javaClass.simpleName + " " + e.message)
             return false
         }
     }
 
+    private fun raiseVolume(ctx: Context, am: AudioManager) {
+        try {
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
+            if (!volumeRaised) {
+                previousVolume = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+                volumeRaised = true
+            }
+            am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, max, 0)
+            AppLog.d(ctx, "Call volume " + previousVolume + " -> " + max)
+        } catch (e: Exception) {
+            AppLog.d(ctx, "Could not raise the call volume: " + e.message)
+        }
+    }
+
     @Suppress("DEPRECATION")
     fun restore(ctx: Context) {
-        if (!changed) return
-        changed = false
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                am.clearCommunicationDevice()
+        if (changed) {
+            changed = false
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    am.clearCommunicationDevice()
+                }
+                am.isSpeakerphoneOn = previousSpeaker
+            } catch (e: Exception) {
+                // ignore
             }
-            am.isSpeakerphoneOn = previousSpeaker
-            if (previousMode != AudioManager.MODE_INVALID && am.mode != previousMode) {
-                val keep = previousMode
-                previousMode = AudioManager.MODE_INVALID
-                am.mode = keep
+        }
+        if (volumeRaised) {
+            volumeRaised = false
+            try {
+                am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, previousVolume, 0)
+            } catch (e: Exception) {
+                // ignore
             }
-        } catch (e: Exception) {
-            // ignore
         }
     }
 }
@@ -228,12 +255,13 @@ class CallRecorderEngine(private val ctx: Context) {
         candidates = Strategy.build(ctx, requested, notes)
         idx = 0
         attempts.clear()
-        file = store.newFile(direction, number, callStartWall)
+        file = trackedFile()
 
         if (prefs.speakerAuto) {
             speakerOn = AudioHelper.enableSpeaker(ctx)
             notes.append("Speakerphone auto-on: " + (if (speakerOn) "done" else "not possible on this phone") + "\n")
             AppLog.d(ctx, "Speakerphone auto-on: " + speakerOn)
+            scheduleSpeakerChecks()
         } else {
             notes.append("Speakerphone auto-on is off: only your own voice will be heard.\n")
         }
@@ -247,6 +275,38 @@ class CallRecorderEngine(private val ctx: Context) {
         AppState.liveWith = liveText()
         Notifs.update(ctx, "Recording: " + liveText())
         AppLog.d(ctx, "Recording started: " + file?.name)
+    }
+
+    /**
+     * The phone often re-routes the call to the earpiece right after it connects, so the loud
+     * speaker is checked again a few times in the first seconds and switched back on if needed.
+     */
+    private fun scheduleSpeakerChecks() {
+        val times = longArrayOf(1500L, 4000L, 8000L)
+        for (t in times) {
+            handler.postDelayed({
+                if (isRecording && prefs.speakerAuto) checkSpeaker(t)
+            }, t)
+        }
+    }
+
+    private fun checkSpeaker(t: Long) {
+        var on = AudioHelper.isSpeakerOn(ctx)
+        var line = "Speaker at " + (t / 1000.0) + " s: " + (if (on) "ON" else "OFF")
+        if (!on) {
+            on = AudioHelper.enableSpeaker(ctx)
+            line += " -> switched back on: " + (if (on) "yes" else "no")
+        }
+        speakerOn = on
+        notes.append(line + "\n")
+        AppLog.d(ctx, line)
+    }
+
+    /** New output file; remembered as "in progress" so the list never shows it as a ghost entry. */
+    private fun trackedFile(): File {
+        val f = store.newFile(direction, number, callStartWall)
+        RecordingStore.active.add(f.name)
+        return f
     }
 
     private fun startFromIdx(): Boolean {
@@ -263,7 +323,7 @@ class CallRecorderEngine(private val ctx: Context) {
 
     private fun begin(c: Candidate): Boolean {
         // Each source attempt writes its own file, so a wrongly-labelled silent one is not lost.
-        val f = if (idx > 0) store.newFile(direction, number, callStartWall).also { file = it }
+        val f = if (idx > 0) trackedFile().also { file = it }
         else (file ?: return false)
         if (c.strategy == Strategy.LABEL_C) {
             notes.append("Root grant attempt: " + RootHelper.tryGrantCapture(ctx.packageName) + "\n")
@@ -336,7 +396,7 @@ class CallRecorderEngine(private val ctx: Context) {
     fun stop(): Rec? {
         if (!isRecording) return null
         isRecording = false
-        handler.removeCallbacks(poll)
+        handler.removeCallbacksAndMessages(null)
 
         // Measured from the start of the call, not from the last audio source attempt.
         val durationMs = SystemClock.elapsedRealtime() - callStartElapsed
@@ -364,11 +424,20 @@ class CallRecorderEngine(private val ctx: Context) {
         var bestFile: File? = null
         var bestCand: Candidate? = null
         var bestLevel = -1
+        var bestScore = -1
+        var bestLen = -1L
         for ((af, ac) in all) {
             if (!af.exists() || af.length() < 1500L) continue
             val level = AudioProbe.peakOf(af) ?: -1
-            notes.append("Audio check: " + af.name + " (" + ac.sourceName + ") level=" + level + "\n")
-            if (level > bestLevel) {
+            notes.append("Audio check: " + af.name + " (" + ac.sourceName + ") level=" + level +
+                " size=" + (af.length() / 1024) + " KB\n")
+            // A file that has real sound wins; among those the LONGEST wins, so a short loud clip
+            // from the first seconds never replaces the whole call.
+            val score = if (level >= 1000) 2 else if (level > 0) 1 else 0
+            val len = af.length()
+            if (score > bestScore || (score == bestScore && len > bestLen)) {
+                bestScore = score
+                bestLen = len
                 bestLevel = level
                 bestFile = af
                 bestCand = ac
@@ -419,9 +488,17 @@ class CallRecorderEngine(private val ctx: Context) {
         if (c.source != MediaRecorder.AudioSource.VOICE_CALL && !speakerOn) {
             notes.append(
                 "Only your own side was picked up. Android does not let a normal app record the " +
-                    "call's internal sound, so the other person is heard only through the loud " +
-                    "speaker: turn on Settings > Speakerphone automatically.\n"
+                    "call's internal sound, so the other person is heard only through the loud speaker.\n"
             )
+            if (prefs.speakerAuto) {
+                notes.append(
+                    "The app tried to switch the loud speaker on but the phone app kept control of the " +
+                        "call route (common on Android 12 and newer). Tap the loud-speaker button on the " +
+                        "call screen yourself at the start of the call.\n"
+                )
+            } else {
+                notes.append("Turn on Settings > Advanced > Speakerphone automatically.\n")
+            }
         }
         notes.append("Result: " + quality + ", peak=" + peak + ", active=" + activePct + "%\n")
 
@@ -432,6 +509,7 @@ class CallRecorderEngine(private val ctx: Context) {
             notes = notes.toString(), sizeBytes = size, contact = contact
         )
         store.add(rec)
+        RecordingStore.active.clear()
         prefs.lastReport = buildReport(rec.quality)
         AppLog.d(ctx, "Recording saved: " + f.name + " quality=" + quality + " peak=" + peak)
         AppState.recording = false
@@ -442,12 +520,13 @@ class CallRecorderEngine(private val ctx: Context) {
     }
 
     private fun finishFailure(reason: String) {
-        handler.removeCallbacks(poll)
+        handler.removeCallbacksAndMessages(null)
         releaseRecorder(true)
         // Throw away the other attempts too, so no orphan files show up in the list.
         for ((af, _) in attempts) af.delete()
         attempts.clear()
         AudioHelper.restore(ctx)
+        RecordingStore.active.clear()
         isRecording = false
         notes.append("FAILED: " + reason + "\n")
         prefs.lastReport = buildReport("FAILED")

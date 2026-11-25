@@ -80,9 +80,10 @@ fun SetupScreen(onBack: () -> Unit) {
                 }
             }
 
-            Step("3. Names and numbers (recommended)", if (namesOk) "Done" else "Not done (optional)", namesOk,
-                "Lets the app show the name of the person you are talking to, and put their number in the file name. " +
-                    "Also needed for 'Who to record' lists.") {
+            Step("3. Names and call log (needed to cut the ringing)", if (namesOk) "Done" else "Not done", namesOk,
+                "Outgoing calls are recorded from dialling. After the call the app reads the call log to find out " +
+                    "when the other person answered and cuts the ringing off. It also shows the name of the person " +
+                    "you talked to and fills in their number. Also needed for 'Who to record' lists.") {
                 if (namesOk) GrantedLabel() else OutlinedButton(onClick = {
                     launcher.launch(
                         arrayOf(

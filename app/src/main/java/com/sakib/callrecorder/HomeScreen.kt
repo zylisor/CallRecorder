@@ -77,7 +77,7 @@ fun HomeScreen(nav: (Screen) -> Unit) {
             title = "Call Recorder",
             leading = {
                 IconButton(onClick = { nav(Screen.SETTINGS) }) {
-                    Text("\u2699", color = Color.White, fontSize = 26.sp)
+                    AppIcon(Ico.GEAR, Color.White, 26.dp)
                 }
             },
             trailing = {
@@ -85,14 +85,14 @@ fun HomeScreen(nav: (Screen) -> Unit) {
                     searchOpen = !searchOpen
                     if (!searchOpen) query = ""
                 }) {
-                    Text("\uD83D\uDD0D", fontSize = 20.sp)
+                    AppIcon(Ico.SEARCH, Color.White, 22.dp)
                 }
             }
         ) {
             Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                TabItem("\u2199", "INCOMING", tab == 0, { tab = 0 }, Modifier.weight(1f))
-                TabItem("\u2197", "OUTGOING", tab == 1, { tab = 1 }, Modifier.weight(1f))
-                TabItem("\u2605", "FAVOURITE", tab == 2, { tab = 2 }, Modifier.weight(1f))
+                TabItem(Ico.IN_ARROW, "INCOMING", tab == 0, { tab = 0 }, Modifier.weight(1f))
+                TabItem(Ico.OUT_ARROW, "OUTGOING", tab == 1, { tab = 1 }, Modifier.weight(1f))
+                TabItem(Ico.STAR, "FAVOURITE", tab == 2, { tab = 2 }, Modifier.weight(1f))
             }
         }
 
@@ -188,13 +188,13 @@ fun HomeScreen(nav: (Screen) -> Unit) {
 }
 
 @Composable
-private fun TabItem(glyph: String, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun TabItem(icon: Ico, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val alpha = if (selected) 1f else 0.65f
     Column(
         modifier = modifier.clickable { onClick() }.padding(top = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(glyph, color = Color.White.copy(alpha = alpha), fontSize = 24.sp)
+        AppIcon(icon, Color.White.copy(alpha = alpha), 24.dp)
         Text(label, color = Color.White.copy(alpha = alpha), fontSize = 13.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(8.dp))
         Box(
@@ -233,7 +233,7 @@ private fun StatusStrip(micOk: Boolean, onSetup: () -> Unit, onTurnOn: () -> Uni
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("\u25CF", color = color, fontSize = 14.sp)
+            Box(Modifier.size(10.dp).background(color, CircleShape))
             Spacer(Modifier.width(8.dp))
             Text(text, color = scheme.onSurface, modifier = Modifier.weight(1f))
             if (!AppState.recording) {
@@ -261,8 +261,8 @@ private fun RecordingRow(rec: Rec, store: RecordingStore, onRename: () -> Unit, 
         else -> "Unknown caller"
     }
     val showNumber = rec.number.isNotBlank() && who != rec.number
-    val sub = Fmt.date(rec.startedAt) + "  \u2022  " + Fmt.dur(rec.durationMs) +
-        (if (showNumber) "  \u2022  " + rec.number else "")
+    val sub = Fmt.date(rec.startedAt) + "  |  " + Fmt.dur(rec.durationMs) +
+        (if (showNumber) "  |  " + rec.number else "")
     val initial = who.trim().firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?"
 
     Card(
@@ -287,8 +287,8 @@ private fun RecordingRow(rec: Rec, store: RecordingStore, onRename: () -> Unit, 
                     Text(sub, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     if (rec.quality == "SILENT" || rec.quality == "QUIET") {
                         Text(
-                            if (rec.quality == "SILENT") "\u26A0 No sound captured - turn on Accessibility (Setup step 5)"
-                            else "\u26A0 Very quiet",
+                            if (rec.quality == "SILENT") "No sound captured - turn on Accessibility (Setup step 5)"
+                            else "Very quiet",
                             color = scheme.error, style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -297,10 +297,10 @@ private fun RecordingRow(rec: Rec, store: RecordingStore, onRename: () -> Unit, 
                     store.setFavorite(rec.id, !rec.fav)
                     AppState.recordingsTick++
                 }) {
-                    Text(
-                        if (rec.fav) "\u2605" else "\u2606",
-                        color = if (rec.fav) scheme.primary else scheme.onSurfaceVariant,
-                        fontSize = 24.sp
+                    AppIcon(
+                        if (rec.fav) Ico.STAR else Ico.STAR_OUTLINE,
+                        if (rec.fav) scheme.primary else scheme.onSurfaceVariant,
+                        24.dp
                     )
                 }
             }

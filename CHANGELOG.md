@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.2.1 - bug fixes found in review
+- Fixed: a call that is being recorded could show up in the list as an extra "Unknown caller" entry
+  (and could be deleted by accident while it was still being written).
+- Fixed: if the recorder had to switch audio source during a call, the app kept the loudest short
+  piece instead of the longest one with sound, so most of the call could be lost. The longest file
+  that has sound now wins, and the loudness check looks at the whole file (stops early once loud).
+- Fixed: the call-log lookup used to cut the ringing could miss the call on dialers that write the
+  call-log row when you dial. It now also matches by time, and never picks the previous call.
+- The report now says plainly when the phone app refused to switch the loud speaker on (Android 12+
+  often does), and Settings tells you to tap the loud-speaker button yourself in that case.
+
+## 1.2.0 - no more ringing in outgoing calls, safer speaker
+- Outgoing calls: the old method waited for the call timer to appear on the in-call screen. It could
+  not be trusted (it read the screen, and the 12 s fallback started during the ringing). It is gone.
+  Now an outgoing call is recorded from dialling, so no word of the conversation is lost, and after
+  the call the app reads the talk time that Android itself wrote in the call log and cuts everything
+  before the answer off (no re-encoding). If nobody answered, the recording (only ringing) is removed.
+  Both can be switched off in Settings > Advanced. Needs the call log permission (Setup step 3).
+- The accessibility service no longer reads the screen (it only has to be switched on).
+- Speakerphone: removed the step that changed the call's audio mode (it could cut the sound for the
+  other person). The speaker is now checked again at 1.5, 4 and 8 s and switched back on if the
+  phone moved the call to the earpiece, and the call volume is turned up while recording and put
+  back afterwards. The report shows what each check found.
+- Fixed: the back arrow, gear, search, star and tab icons showed as strange letters on some phone
+  fonts; they are now drawn shapes. Content no longer runs under the Android navigation bar.
+- Fixed: the loudness check looked only at the first 2.5 s of a recording; it now looks at 10 s.
+
 ## 1.1.7 - starts at the answer, both voices
 - An outgoing call no longer records from the moment you dial. Recording starts when the other
   person picks up, so the ring-back tone is gone; Android has no public "answered" event, so the

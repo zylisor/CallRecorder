@@ -67,31 +67,68 @@ object Contacts {
     }
 }
 
-data class CallLogRow(val number: String, val name: String, val direction: String)
+data class CallLogRow(
+    val number: String,
+    val name: String,
+    val direction: String,
+    val durationSec: Long,
+    val dateMs: Long
+)
 
 object CallLogHelper {
-    /** Finds the call-log row of the call that started around [sinceMs]. Needs the call-log permission. */
-    fun find(ctx: Context, sinceMs: Long): CallLogRow? {
+    /** Date of the newest call-log entry right now (0 if none or no permission). */
+    fun newestDate(ctx: Context): Long {
+        if (!Perm.has(ctx, Manifest.permission.READ_CALL_LOG)) return 0L
+        return try {
+            ctx.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(CallLog.Calls.DATE),
+                null, null,
+                CallLog.Calls.DATE + " DESC"
+            )?.use { c ->
+                if (c.moveToFirst()) c.getLong(0) else 0L
+            } ?: 0L
+        } catch (e: Exception) {
+            0L
+        }
+    }
+
+    /**
+     * The call-log entry written AFTER [mark] (the newest date seen when the call started).
+     * Android writes it a few seconds after the call ends. Only incoming and outgoing rows count.
+     */
+    fun findNew(ctx: Context, mark: Long, startedAt: Long): CallLogRow? {
         if (!Perm.has(ctx, Manifest.permission.READ_CALL_LOG)) return null
         return try {
             ctx.contentResolver.query(
                 CallLog.Calls.CONTENT_URI,
                 arrayOf(
-                    CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME,
-                    CallLog.Calls.TYPE, CallLog.Calls.DATE
+                    CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE,
+                    CallLog.Calls.DATE, CallLog.Calls.DURATION
                 ),
-                CallLog.Calls.DATE + " >= ?",
-                arrayOf((sinceMs - 10000L).toString()),
+                "(" + CallLog.Calls.DATE + " > ?) OR (" + CallLog.Calls.DATE + " >= ? AND " +
+                    CallLog.Calls.TYPE + " = ?)",
+                arrayOf(
+                    mark.toString(), (startedAt - 20000L).toString(),
+                    CallLog.Calls.OUTGOING_TYPE.toString()
+                ),
                 CallLog.Calls.DATE + " DESC"
             )?.use { c ->
                 var result: CallLogRow? = null
                 while (result == null && c.moveToNext()) {
                     val type = c.getInt(2)
-                    if (type == CallLog.Calls.INCOMING_TYPE || type == CallLog.Calls.OUTGOING_TYPE) {
+                    val date = c.getLong(3)
+                    val dur = c.getLong(4)
+                    // A row that is not newer than the mark is only ours if it belongs to this call
+                    // (some dialers write the row at dial time), never the previous call.
+                    val ours = date > mark || date + dur * 1000L + 3000L >= startedAt
+                    if (ours && (type == CallLog.Calls.INCOMING_TYPE || type == CallLog.Calls.OUTGOING_TYPE)) {
                         result = CallLogRow(
-                            c.getString(0) ?: "",
-                            c.getString(1) ?: "",
-                            if (type == CallLog.Calls.INCOMING_TYPE) "incoming" else "outgoing"
+                            number = c.getString(0) ?: "",
+                            name = c.getString(1) ?: "",
+                            direction = if (type == CallLog.Calls.INCOMING_TYPE) "incoming" else "outgoing",
+                            durationSec = c.getLong(4),
+                            dateMs = c.getLong(3)
                         )
                     }
                 }
