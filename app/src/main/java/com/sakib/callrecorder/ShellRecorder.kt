@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.media.AudioFormat
 import android.media.AudioRecord
+import android.os.Binder
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.annotation.Keep
@@ -52,21 +53,22 @@ class ShellRecorder : IShellRecorder.Stub {
         base = context
     }
 
-    override fun start(out: ParcelFileDescriptor, source: Int, sampleRate: Int): String {
-        synchronized(lock) {
-            stopInternal()
-            peak = 0
-            problem = ""
-            val err = startInternal(out, source, sampleRate)
-            if (err.isNotEmpty()) problem = err
-            return err
+    override fun start(out: ParcelFileDescriptor, source: Int, sampleRate: Int): String =
+        clearIdentity {
+            synchronized(lock) {
+                stopInternal()
+                peak = 0
+                problem = ""
+                val err = startInternal(out, source, sampleRate)
+                if (err.isNotEmpty()) problem = err
+                err
+            }
         }
-    }
 
-    override fun stop(): Int {
+    override fun stop(): Int = clearIdentity {
         synchronized(lock) {
             stopInternal()
-            return peak
+            peak
         }
     }
 
@@ -148,6 +150,21 @@ class ShellRecorder : IShellRecorder.Stub {
         worker = thread
         thread.start()
         return ""
+    }
+
+    /**
+     * The binder call arrives with the app's uid attached; without this, AudioRecord complains about
+     * a uid that does not match the attribution and some ROMs refuse the call source outright.
+     */
+    private inline fun <T> clearIdentity(block: () -> T): T {
+        val identity = Binder.clearCallingIdentity()
+        val workSource = Binder.clearCallingWorkSource()
+        return try {
+            block()
+        } finally {
+            Binder.restoreCallingWorkSource(workSource)
+            Binder.restoreCallingIdentity(identity)
+        }
     }
 
     private fun stopInternal() {
