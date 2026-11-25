@@ -1,6 +1,8 @@
 package com.sakib.callrecorder
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,6 +34,10 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SetupScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
+    ShizukuBridge.ensure(ctx)
+    // Nothing else starts the shell service while the app is in front, so do it from here when the
+    // permission was granted earlier (it is a no-op once connected).
+    if (!ShizukuBridge.isConnected()) ShizukuBridge.bind(ctx)
     // Reading this state makes every card re-check its permission when the app comes back.
     @Suppress("UNUSED_VARIABLE")
     val tick = AppState.resumeTick
@@ -109,6 +115,24 @@ fun SetupScreen(onBack: () -> Unit) {
                     "It does not read your screen.") {
                 Button(onClick = { Intents.open(ctx, Intents.accessibilitySettings(), false) }) {
                     Text(if (accOk) "Accessibility settings" else "Open Accessibility")
+                }
+            }
+
+            Step("5b. Both voices with Shizuku (optional)", "Shizuku: " + ShizukuBridge.statusText(), ShizukuBridge.ready(),
+                "Android only lets the ADB shell user record the call's own sound. Shizuku gives this app that " +
+                    "identity, so both people are saved clearly and the loud speaker is not needed.\n" +
+                    "1. Install Shizuku and start it. On Android 11+ Shizuku can start itself through Wireless " +
+                    "debugging; on Xiaomi also turn on Developer options > 'USB debugging (Security settings)'.\n" +
+                    "2. Tap 'Allow Shizuku' here and accept the prompt.\n" +
+                    "3. Android stops Shizuku when the phone restarts, so start it again after a reboot. While it " +
+                    "is not running the app records the old way, so no call is lost.") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { ShizukuBridge.requestPermission() }) { Text("Allow Shizuku") }
+                    OutlinedButton(onClick = {
+                        val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/"))
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        Intents.open(ctx, i, false)
+                    }) { Text("Get Shizuku") }
                 }
             }
 

@@ -7,6 +7,7 @@ import android.media.MediaRecorder
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import java.io.File
 
@@ -18,10 +19,12 @@ object Strategy {
     const val ACCESSIBILITY = "accessibility"
     const val MIC = "mic"
     const val ROOT = "root"
+    const val SHIZUKU = "shizuku"
 
     const val LABEL_A = "A (accessibility)"
     const val LABEL_B = "B (microphone)"
     const val LABEL_C = "C (root)"
+    const val LABEL_S = "S (Shizuku)"
 
     // VOICE_RECOGNITION comes first. On Android 10+ with the accessibility service on, the call
     // mutes plain MIC, while VOICE_RECOGNITION still delivers audio; MIC first cost the first 4 s
@@ -36,8 +39,13 @@ object Strategy {
     fun build(ctx: Context, mode: String, notes: StringBuilder): List<Candidate> {
         val accOn = AppState.accessibilityConnected || Perm.isAccessibilityEnabled(ctx)
         val rootOn = RootHelper.isRootPresent()
+        ShizukuBridge.ensure(ctx)
+        val shizukuOn = ShizukuBridge.ready()
         val list = ArrayList<Candidate>()
         val rootCandidate = Candidate(LABEL_C, MediaRecorder.AudioSource.VOICE_CALL, "VOICE_CALL")
+        val shizukuCandidate = Candidate(
+            LABEL_S, MediaRecorder.AudioSource.VOICE_CALL, "VOICE_CALL (both sides)"
+        )
 
         fun addMic(label: String) {
             for (p in MIC_SOURCES) {
@@ -46,6 +54,18 @@ object Strategy {
         }
 
         when (mode) {
+            SHIZUKU -> {
+                if (shizukuOn) {
+                    list.add(shizukuCandidate)
+                } else {
+                    notes.append(
+                        "Shizuku was chosen but it is not ready (" + ShizukuBridge.statusText() +
+                            "). Using the microphone instead.\n"
+                    )
+                    AppLog.d(ctx, "Shizuku route chosen but not ready: " + ShizukuBridge.statusText())
+                }
+                addMic(LABEL_B)
+            }
             ROOT -> {
                 if (rootOn) {
                     list.add(rootCandidate)
@@ -64,11 +84,17 @@ object Strategy {
             }
             MIC -> addMic(LABEL_B)
             else -> {
+                // Shizuku first: it is the only route that records both sides, so it should win
+                // whenever it is available. The rest stay as fallbacks.
+                if (shizukuOn) list.add(shizukuCandidate)
                 if (accOn) addMic(LABEL_A) else addMic(LABEL_B)
                 if (rootOn) list.add(rootCandidate)
             }
         }
-        notes.append("Accessibility on: " + accOn + ", root found: " + rootOn + "\n")
+        notes.append(
+            "Accessibility on: " + accOn + ", root found: " + rootOn +
+                ", Shizuku: " + ShizukuBridge.statusText() + "\n"
+        )
         return list
     }
 }
@@ -181,6 +207,9 @@ class CallRecorderEngine(private val ctx: Context) {
         private const val POLL_MS = 500L
         private const val ACTIVE_LEVEL = 1000
         private const val QUIET_PEAK = 1000
+
+        /** What the shell side records. 16 kHz mono is the call's own rate and keeps the file small. */
+        const val PCM_RATE = 16_000
     }
 
     private val prefs = Prefs(ctx)
@@ -206,6 +235,8 @@ class CallRecorderEngine(private val ctx: Context) {
     private var verified = false
     private var speakerOn = false
     private var requested = Strategy.AUTO
+    private var shizukuActive = false
+    private var pcmFile: File? = null
     private val notes = StringBuilder()
 
     @Volatile
@@ -257,7 +288,9 @@ class CallRecorderEngine(private val ctx: Context) {
         attempts.clear()
         file = trackedFile()
 
-        if (prefs.speakerAuto) {
+        if (prefs.speakerAuto && candidates.firstOrNull()?.strategy == Strategy.LABEL_S) {
+            notes.append("Shizuku records both sides from the call itself, so the loud speaker is left alone.\n")
+        } else if (prefs.speakerAuto) {
             speakerOn = AudioHelper.enableSpeaker(ctx)
             notes.append("Speakerphone auto-on: " + (if (speakerOn) "done" else "not possible on this phone") + "\n")
             AppLog.d(ctx, "Speakerphone auto-on: " + speakerOn)
@@ -325,6 +358,13 @@ class CallRecorderEngine(private val ctx: Context) {
         // Each source attempt writes its own file, so a wrongly-labelled silent one is not lost.
         val f = if (idx > 0) trackedFile().also { file = it }
         else (file ?: return false)
+        if (c.strategy == Strategy.LABEL_S) return beginShizuku(c, f)
+        // Falling back to a microphone source after Shizuku: now the speaker is needed again.
+        if (prefs.speakerAuto && !speakerOn) {
+            speakerOn = AudioHelper.enableSpeaker(ctx)
+            notes.append("Speakerphone on for the microphone source: " + (if (speakerOn) "done" else "not possible") + "\n")
+            scheduleSpeakerChecks()
+        }
         if (c.strategy == Strategy.LABEL_C) {
             notes.append("Root grant attempt: " + RootHelper.tryGrantCapture(ctx.packageName) + "\n")
         }
@@ -356,7 +396,105 @@ class CallRecorderEngine(private val ctx: Context) {
         }
     }
 
+    /**
+     * Starts the shell-side capture. The shell user cannot write into the app's private folder, so
+     * the audio goes into a file descriptor this side opens; the raw PCM is turned into the normal
+     * .m4a when the call ends.
+     */
+    private fun beginShizuku(c: Candidate, f: File): Boolean {
+        val pcm = File(f.parentFile, f.name + ".pcm")
+        try {
+            val pfd = ParcelFileDescriptor.open(
+                pcm,
+                ParcelFileDescriptor.MODE_CREATE or
+                    ParcelFileDescriptor.MODE_WRITE_ONLY or
+                    ParcelFileDescriptor.MODE_TRUNCATE
+            )
+            val err = try {
+                ShizukuBridge.start(pfd, c.source, PCM_RATE)
+            } finally {
+                try { pfd.close() } catch (e: Exception) { }
+            }
+            if (err.isNotEmpty()) throw IllegalStateException(err)
+            recorder = null
+            pcmFile = pcm
+            shizukuActive = true
+            attemptStart = SystemClock.elapsedRealtime()
+            verified = false
+            notes.append("Started: " + c.strategy + " / " + c.sourceName + " (shell user, uid 2000)\n")
+            AppLog.d(ctx, "Shizuku capture started: " + f.name)
+            return true
+        } catch (e: Exception) {
+            notes.append(
+                "Failed to start: " + c.strategy + " / " + c.sourceName + ": " +
+                    e.javaClass.simpleName + " " + e.message + "\n"
+            )
+            AppLog.d(ctx, "Shizuku capture failed to start: " + e.message)
+            try { pcm.delete() } catch (e2: Exception) { }
+            if (idx > 0) { try { f.delete() } catch (e3: Exception) { } }
+            return false
+        }
+    }
+
+    /** Stops the shell capture and, unless [discard], encodes the PCM into the normal .m4a file. */
+    private fun endShizuku(discard: Boolean) {
+        shizukuActive = false
+        val pcm = pcmFile
+        pcmFile = null
+        val level = try { ShizukuBridge.stop() } catch (e: Exception) { 0 }
+        if (level > peak) peak = level
+        if (pcm == null) return
+        val target = file
+        if (discard || target == null) {
+            try { pcm.delete() } catch (e: Exception) { }
+            return
+        }
+        val ok = try {
+            PcmEncoder.encodeToM4a(pcm, target, PCM_RATE)
+        } catch (e: Exception) {
+            false
+        }
+        try { pcm.delete() } catch (e: Exception) { }
+        if (ok) {
+            notes.append("Shizuku recording saved as " + target.name + "\n")
+        } else {
+            notes.append("The Shizuku recording could not be turned into an audio file.\n")
+            AppLog.d(ctx, "PCM encoding failed for " + target.name)
+        }
+    }
+
+    private fun tickShizuku() {
+        val a = ShizukuBridge.level()
+        samples++
+        if (a > peak) peak = a
+        if (a > ACTIVE_LEVEL) active++
+        if (a > 0) verified = true
+
+        val elapsed = SystemClock.elapsedRealtime() - attemptStart
+        if (!verified && elapsed >= SILENT_CHECK_MS && idx + 1 < candidates.size) {
+            val c = candidates[idx]
+            notes.append(
+                c.strategy + " / " + c.sourceName + ": no signal for " +
+                    (SILENT_CHECK_MS / 1000) + "s, trying next source.\n"
+            )
+            val keep = file
+            endShizuku(true)
+            if (keep != null) attempts.add(keep to c)
+            idx++
+            if (!startFromIdx()) {
+                isRecording = false
+                finishFailure("All remaining sources failed to start.")
+            }
+            return
+        }
+        handler.postDelayed(poll, POLL_MS)
+    }
+
     private fun tick() {
+        if (shizukuActive) {
+            tickShizuku()
+            return
+        }
         val r = recorder ?: return
         val a = try { r.maxAmplitude } catch (e: Exception) { 0 }
         samples++
@@ -400,6 +538,7 @@ class CallRecorderEngine(private val ctx: Context) {
 
         // Measured from the start of the call, not from the last audio source attempt.
         val durationMs = SystemClock.elapsedRealtime() - callStartElapsed
+        if (shizukuActive) endShizuku(false)
         val r = recorder
         recorder = null
         var stoppedOk = true
@@ -521,6 +660,7 @@ class CallRecorderEngine(private val ctx: Context) {
 
     private fun finishFailure(reason: String) {
         handler.removeCallbacksAndMessages(null)
+        if (shizukuActive) endShizuku(true)
         releaseRecorder(true)
         // Throw away the other attempts too, so no orphan files show up in the list.
         for ((af, _) in attempts) af.delete()
