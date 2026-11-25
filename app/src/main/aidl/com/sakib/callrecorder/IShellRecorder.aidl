@@ -7,8 +7,8 @@ import android.os.ParcelFileDescriptor;
  * identity a non-rooted phone lets open the call audio sources.
  */
 interface IShellRecorder {
-    /** Starts capturing into [out]. Returns "" on success, otherwise the reason it failed. */
-    String start(in ParcelFileDescriptor out, int source, int sampleRate) = 1;
+    /** Starts capturing into the given file descriptor. Returns "" on success, else the reason. */
+    String start(in ParcelFileDescriptor sink, int source, int sampleRate) = 1;
 
     /** Stops the capture. Returns the loudest sample seen (0..32767). */
     int stop() = 2;
