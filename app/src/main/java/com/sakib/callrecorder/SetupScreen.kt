@@ -1,9 +1,11 @@
 package com.sakib.callrecorder
 
 import android.Manifest
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontFamily
+import android.os.Looper
+import android.os.Handler
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,10 +36,6 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SetupScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
-    ShizukuBridge.ensure(ctx)
-    // Nothing else starts the shell service while the app is in front, so do it from here when the
-    // permission was granted earlier (it is a no-op once connected).
-    if (!ShizukuBridge.isConnected()) ShizukuBridge.bind(ctx)
     // Reading this state makes every card re-check its permission when the app comes back.
     @Suppress("UNUSED_VARIABLE")
     val tick = AppState.resumeTick
@@ -118,24 +116,6 @@ fun SetupScreen(onBack: () -> Unit) {
                 }
             }
 
-            Step("5b. Both voices with Shizuku (optional)", "Shizuku: " + ShizukuBridge.statusText(), ShizukuBridge.ready(),
-                "Android only lets the ADB shell user record the call's own sound. Shizuku gives this app that " +
-                    "identity, so both people are saved clearly and the loud speaker is not needed.\n" +
-                    "1. Install Shizuku and start it. On Android 11+ Shizuku can start itself through Wireless " +
-                    "debugging; on Xiaomi also turn on Developer options > 'USB debugging (Security settings)'.\n" +
-                    "2. Tap 'Allow Shizuku' here and accept the prompt.\n" +
-                    "3. Android stops Shizuku when the phone restarts, so start it again after a reboot. While it " +
-                    "is not running the app records the old way, so no call is lost.") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { ShizukuBridge.requestPermission() }) { Text("Allow Shizuku") }
-                    OutlinedButton(onClick = {
-                        val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/"))
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        Intents.open(ctx, i, false)
-                    }) { Text("Get Shizuku") }
-                }
-            }
-
             Step("6. Battery: No restrictions", if (batteryOk) "Done" else "Not done", batteryOk,
                 "Stops Android from killing the recorder. On Xiaomi also set 'No restrictions' on the Xiaomi page.") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -155,7 +135,59 @@ fun SetupScreen(onBack: () -> Unit) {
                 "Open the Recents screen, touch and hold the Call Recorder card (or tap the small menu on it) and " +
                     "choose the lock icon. This is done by hand. The app cannot do it for you.") {}
 
-            Step("9. Finish", "", null,
+            val shTick = AppState.shizukuTick
+            val shInstalled = ShizukuHub.isInstalled(ctx)
+            val shRunning = ShizukuHub.isRunning()
+            val shPermission = ShizukuHub.hasPermission()
+            val shReady = ShizukuHub.isReady()
+            Step("9. Both voices with Shizuku (optional, advanced)",
+                if (shReady) "Ready"
+                else if (shPermission) "Connecting... (#" + shTick + ")"
+                else if (shRunning) "Shizuku is running, this app needs permission"
+                else if (shInstalled) "Shizuku is installed but not running"
+                else "Shizuku is not installed",
+                shReady,
+                "Android blocks normal apps from recording the internal sound of a call. Shizuku is a free app that " +
+                    "gives this app the same right as the 'adb shell', which is allowed to. Then the recording has your " +
+                    "voice AND the other person, and the loud speaker is not needed.\n\n" +
+                    "1) Install Shizuku (Google Play, or github.com/RikkaApps/Shizuku).\n" +
+                    "2) Settings > Additional settings > Developer options: turn on 'USB debugging' and, on Xiaomi, " +
+                    "'USB debugging (Security settings)'. Connect to Wi-Fi and turn on 'Wireless debugging'. " +
+                    "(Needs Android 11 or newer.)\n" +
+                    "3) Open Shizuku and tap 'Start via Wireless debugging'. Follow its pairing steps.\n" +
+                    "4) Come back here: tap 'Allow Shizuku access', then 'Test capture'.\n\n" +
+                    "After every phone restart Shizuku must be started again (it needs Wi-Fi). While it is not running, " +
+                    "the app simply keeps using the normal methods.") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (shInstalled) {
+                        OutlinedButton(onClick = { ShizukuHub.openShizukuApp(ctx) }) { Text("Open Shizuku") }
+                    }
+                    if (shRunning && !shPermission) {
+                        Button(onClick = { ShizukuHub.requestPermission() }) { Text("Allow Shizuku access") }
+                    }
+                }
+                if (shRunning && shPermission) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = {
+                        AppState.shizukuTest = "Testing... (about 5 seconds)"
+                        Thread {
+                            val result = ShizukuHub.selfTest(ctx.applicationContext)
+                            Handler(Looper.getMainLooper()).post { AppState.shizukuTest = result }
+                        }.start()
+                    }) { Text("Test capture") }
+                }
+                if (AppState.shizukuTest.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        AppState.shizukuTest,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            Step("10. Finish", "", null,
                 "Starts the recorder. Android also starts a small hidden status entry for it, which you " +
                     "will not see. After a phone restart, open this app once so Android allows the " +
                     "microphone service to start. Recordings only have sound when step 5 is done, and " +

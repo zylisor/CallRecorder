@@ -38,13 +38,6 @@ class RecorderService : Service() {
         tm = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
         engine = CallRecorderEngine(this)
         Notifs.ensureChannels(this)
-        // Connect the shell service early: binding takes a moment, and a call must not wait for it.
-        try {
-            ShizukuBridge.ensure(this)
-            ShizukuBridge.bind(this)
-        } catch (e: Exception) {
-            AppLog.d(this, "Shizuku not available: " + e.message)
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -62,6 +55,7 @@ class RecorderService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        ShizukuHub.ensureBound()
         AppState.monitoring = true
         AppLog.d(this, "Service running")
         registerCallState()
@@ -235,7 +229,6 @@ class RecorderService : Service() {
         handler.removeCallbacksAndMessages(null)
         unregisterCallState()
         engine.shutdown()
-        try { ShizukuBridge.unbind() } catch (e: Exception) { }
         AppState.monitoring = false
         AppState.recording = false
         AppLog.d(this, "Service stopped")

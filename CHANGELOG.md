@@ -1,14 +1,20 @@
 # Changelog
 
-## 1.3.0 - both voices through Shizuku
-- New recording method "S: Shizuku". Shizuku lets this app run a small recorder as the ADB shell user,
-  and that identity is the only one Android allows to open the call's own mix (VOICE_CALL). Both people
-  are then recorded clearly from the call itself: no loud speaker, no echo, and the other person's voice
-  is as loud as your own. "Auto" uses it whenever Shizuku is ready and falls back to the old
-  accessibility/microphone route when it is not, so a call is never lost.
-- Setup guide step 5b explains Shizuku: install it, allow it, and start it again after every phone
-  restart (Android stops it; Xiaomi also needs "USB debugging (Security settings)").
-- Diagnostics now show whether Shizuku is installed, running, allowed, and connected.
+## 1.3.0 - method D: both voices through Shizuku (experimental)
+- New recording method D. With Shizuku running, the call is captured as the phone's INTERNAL call
+  audio (audio source VOICE_CALL): your voice and the other person, without the loud speaker.
+  Android only allows this for the adb shell, and Shizuku gives this app a small helper process
+  that runs with those rights. The helper encodes AAC and writes the .m4a itself.
+- Auto mode uses method D whenever Shizuku is ready, and falls back to Accessibility / microphone
+  if Shizuku is not running or fails to start, so a call is never lost because of Shizuku.
+- Setup guide step 9: install / start / allow Shizuku, and a "Test capture" button that checks the
+  whole chain without a phone call. Diagnostics shows the Shizuku status.
+- Outgoing calls in method D are also cut at the answer using the call log, like the other methods.
+- Fixed: the recorder could switch to another microphone source after 4 seconds when the amplitude
+  read 0 (which is unreliable for call audio). Each switch started a new file and could cut one
+  call into pieces. Switching is now off; one call is one file.
+- Needs Android 11 or newer for Wireless debugging. Shizuku must be started again after every
+  phone restart. Not tested on a real phone yet: please run "Test capture" and send the result.
 
 ## 1.2.1 - bug fixes found in review
 - Fixed: a call that is being recorded could show up in the list as an extra "Unknown caller" entry

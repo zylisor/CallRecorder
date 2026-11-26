@@ -40,7 +40,6 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
     var days by remember { mutableIntStateOf(prefs.autoDeleteDays) }
     var showPin by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
-    ShizukuBridge.ensure(ctx)
 
     Column(modifier = Modifier.fillMaxSize()) {
         GradientHeader(title = "Settings", onBack = onBack)
@@ -147,13 +146,11 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
             SettingsCard {
                 CardLabel("Recording method")
                 RadioRow("Auto (recommended)",
-                    "Uses Shizuku when it is ready, otherwise Accessibility if it is turned on, " +
-                        "otherwise the microphone. Root is tried last, only if found.",
+                    "Uses Shizuku (both voices) when it is running, otherwise Accessibility, otherwise the microphone. Root is tried last, only if found.",
                     strategy == Strategy.AUTO) { strategy = Strategy.AUTO; prefs.strategy = Strategy.AUTO }
-                RadioRow("S: Shizuku (both voices)",
-                    "Records both people from the call itself, so the loud speaker is not needed. " +
-                        "Needs Shizuku running and this app allowed in it (Setup step 5b). Status: " +
-                        ShizukuBridge.statusText() + ". Falls back to the microphone if it is unavailable.",
+                RadioRow("D: Shizuku (both voices)",
+                    "Records the call's internal audio: your voice and the other person, no loud speaker. " +
+                        "Needs Shizuku running (Setup guide step 9). If it is not running, the normal method is used.",
                     strategy == Strategy.SHIZUKU) { strategy = Strategy.SHIZUKU; prefs.strategy = Strategy.SHIZUKU }
                 RadioRow("A: Accessibility-assisted",
                     "Needs the Call Recorder accessibility service turned on.",

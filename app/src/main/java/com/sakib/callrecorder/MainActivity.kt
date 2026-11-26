@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         autoStartMonitoring()
+        ShizukuHub.ensureBound()
         AppState.resumeTick++
     }
 
