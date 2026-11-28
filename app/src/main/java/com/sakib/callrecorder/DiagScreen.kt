@@ -21,7 +21,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -81,7 +87,12 @@ fun buildReport(ctx: Context): String {
 @Composable
 fun DiagScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val report = remember(AppState.resumeTick, AppState.recordingsTick) { buildReport(ctx) }
+    // The report reads the log file, the call log and the Shizuku binder, so it is built off the
+    // main thread; the screen would otherwise freeze for a moment every time it is opened.
+    var report by remember { mutableStateOf("Reading the report...") }
+    LaunchedEffect(AppState.resumeTick, AppState.recordingsTick) {
+        report = withContext(Dispatchers.IO) { buildReport(ctx) }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         GradientHeader(title = "Diagnostics", onBack = onBack)

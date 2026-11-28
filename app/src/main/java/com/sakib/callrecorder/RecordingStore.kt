@@ -94,6 +94,8 @@ class RecordingStore(ctx: Context) {
             for (r in loadLocked()) {
                 if (r.startedAt < cutoff) {
                     fileFor(r.id).delete()
+                    // The copy in the folder the user picked would otherwise stay behind forever.
+                    StorageFolder.deleteExport(appCtx, r.id)
                 } else {
                     keep.add(r)
                 }

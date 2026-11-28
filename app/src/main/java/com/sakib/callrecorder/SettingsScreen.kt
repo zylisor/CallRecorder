@@ -182,7 +182,7 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
             SettingsCard {
                 CardLabel("Recording method")
                 RadioRow("Auto (recommended)",
-                    "Uses Shizuku (both voices) when it is running, otherwise Accessibility, otherwise the microphone. Root is tried last, only if found.",
+                    "Shizuku (both voices) first, then the app's own adb connection (method E), then Accessibility, then the microphone. Root is tried last, only if found.",
                     strategy == Strategy.AUTO) { strategy = Strategy.AUTO; prefs.strategy = Strategy.AUTO }
                 RadioRow("D: Shizuku (both voices)",
                     "Records the call's internal audio: your voice and the other person, no loud speaker. " +
@@ -202,6 +202,7 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                         "own adb connection. No Shizuku app needed; needs Wireless debugging on " +
                         "(Setup guide step 10). Shizuku is still used first in Auto.",
                     strategy == Strategy.ADB) { strategy = Strategy.ADB; prefs.strategy = Strategy.ADB }
+                RowDivider()
                 LinkRow("In-app ADB setup",
                     if (AdbHub.isConnected()) "Connected to this phone's adb" else "Pair and connect the app to this phone") {
                     nav(Screen.ADB)

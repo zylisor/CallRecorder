@@ -173,9 +173,12 @@ fun AdbScreen(onBack: () -> Unit) {
                         run { AdbHub.connect(ctx.applicationContext, p) }
                     }) { Text("Connect") }
                     OutlinedButton(enabled = !busy, onClick = {
+                        // Off also turns the method off, so the next app start does not reconnect behind
+                        // the user's back. Settings > Both voices shows the same switch.
+                        prefs.adbEnabled = false
                         AdbHub.disconnect(ctx.applicationContext)
                         AppState.adbTick++
-                        message = "Disconnected."
+                        message = "Disconnected. Method E is off; turn it back on in Settings > Both voices."
                     }) { Text("Off") }
                 }
             }

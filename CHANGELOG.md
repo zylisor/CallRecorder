@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.5
+- Fixes found in a full review of the app, none of which change how recording behaves:
+  - Settings and the Setup guide no longer talk to the adb socket while the screen is being drawn;
+    the connection state is read from memory, so the screens cannot stall or crash on it. The real
+    check still happens before a recording starts.
+  - Turning method E off with "Off" in the ADB screen now also turns its switch off, and the app no
+    longer reconnects to adb on every app start when that switch is off.
+  - Auto-delete now also removes the copy in the folder you picked, instead of leaving old calls
+    there for ever.
+  - The capture helper is put on the phone when the app connects instead of during the first call,
+    so that first call does not lose its beginning to the upload.
+  - Diagnostics builds its report in the background, so opening it cannot freeze the screen.
+  - The Auto method description now mentions method E, and the status text no longer tells you to
+    tap a Reconnect button that is not on that card.
+
 ## 1.4.4
 - Recordings list redesign: each call shows a profile circle with the person's initial and a small
   incoming/outgoing arrow, their name, the number, and the time, day and length of the call.

@@ -39,6 +39,13 @@ object AdbHub {
     private var poller: Thread? = null
     private var connectedPort = 0
 
+    /**
+     * Last known connection state, kept in memory so the UI can show it without touching the
+     * socket. A live check ([isReady]) does a shell round-trip, which must never run on the main
+     * thread while a screen is being drawn.
+     */
+    @Volatile private var alive = false
+
     @Volatile private var capturing = false
     @Volatile private var cachedPeak = 0
     @Volatile private var lastShell = ""
@@ -113,13 +120,19 @@ object AdbHub {
             }
             kadb = k
             connectedPort = port
+            alive = true
             helperReady = false
             helperClasspath = ""
             AppLog.d(ctx, "ADB: connected on port " + port + " (" + out + ")")
+            // Put the capture helper on the phone now, in this background call, so the first
+            // recorded call does not have to wait for the push while it is being set up.
+            val prep = prepareHelper(ctx)
+            if (prep.isNotEmpty()) AppLog.d(ctx, "ADB: helper not ready yet: " + prep)
             AppState.adbStatus = "Connected as " + out
             AppState.adbTick++
             ""
         } catch (t: Throwable) {
+            alive = false
             val msg = "connect failed: " + t.javaClass.simpleName + " " + (t.message ?: "")
             AppLog.d(ctx, "ADB: " + msg)
             msg
@@ -129,6 +142,8 @@ object AdbHub {
     /** Reconnects in the background if the user already chose a port. Called when the app opens. */
     fun connectIfConfigured(ctx: Context) {
         val prefs = Prefs(ctx)
+        // Respect the switch in Settings: when method E is turned off, do not reconnect on resume.
+        if (!prefs.adbEnabled) return
         if (prefs.adbPort <= 0 || isReady()) return
         val app = ctx.applicationContext
         Thread {
@@ -139,6 +154,7 @@ object AdbHub {
 
     fun disconnect(ctx: Context?) {
         capturing = false
+        alive = false
         stopPoller()
         try { worker?.interrupt() } catch (t: Throwable) { }
         worker = null
@@ -148,12 +164,21 @@ object AdbHub {
         if (ctx != null) AppLog.d(ctx, "ADB: disconnected")
     }
 
+    /** Live check: talks to adbd. Used before starting a recording, never from a screen. */
     fun isReady(): Boolean {
         val k = kadb ?: return false
-        return try { k.connectionCheck() } catch (t: Throwable) { false }
+        return try {
+            val ok = k.connectionCheck()
+            alive = ok
+            ok
+        } catch (t: Throwable) {
+            alive = false
+            false
+        }
     }
 
-    fun isConnected(): Boolean = isReady()
+    /** Cheap check for the screens: no socket, so it is safe to call while drawing. */
+    fun isConnected(): Boolean = kadb != null && alive
 
     // ------------------------------------------------------------------ helper on the phone
 
@@ -251,6 +276,7 @@ object AdbHub {
         try {
             k.shell("touch $REMOTE_STOP")
         } catch (t: Throwable) {
+            alive = false
             msg = "could not ask the helper to stop (" + t.javaClass.simpleName + ")"
         }
         val th = worker
@@ -324,7 +350,7 @@ object AdbHub {
         sb.append("In-app ADB (both voices, no Shizuku app)\n")
         sb.append("  adb key stored: ").append(if (keyFile(ctx).exists()) "yes" else "no").append("\n")
         sb.append("  connected: ").append(
-            if (isReady()) "yes (port " + connectedPort + ")" else "no"
+            if (isConnected()) "yes (port " + connectedPort + ")" else "no"
         ).append("\n")
         sb.append("  helper dex on phone: ").append(if (helperReady) "yes" else "no").append("\n")
         val prefs = Prefs(ctx)
