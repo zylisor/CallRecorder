@@ -232,7 +232,9 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
             onDismissRequest = { showPrivacy = false },
             title = { Text("Privacy") },
             text = {
-                Text("This app has no internet permission. Recordings, names and settings stay on this phone. " +
+                Text("This app sends nothing anywhere: no server, no account, no analytics. It does ask " +
+                    "for the internet permission, but only to reach this phone's own adb daemon on " +
+                    "127.0.0.1 for recording method E. Recordings, names and settings stay on this phone. " +
                     "Contact names are read only to show who you talked to. Nothing is uploaded or shared " +
                     "unless you tap Share yourself.")
             },

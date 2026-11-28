@@ -1,7 +1,9 @@
 # Call Recorder (personal use, sideloaded)
 
-A personal Android call recorder. Not for the Play Store. No internet access, no cloud,
-no analytics. All recordings stay on your phone.
+A personal Android call recorder. Not for the Play Store. No cloud, no account, no analytics.
+All recordings stay on your phone. The app declares the internet permission only because Android
+requires it for any socket: recording method E uses it to talk to this phone's own adb daemon on
+127.0.0.1. Nothing is sent off the device.
 
 Legal note: recording a call without the other person's consent is illegal in some places.
 This app is for your own personal use. You are responsible for following your local law.
