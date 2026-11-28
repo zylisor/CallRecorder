@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.6
+- In-app ADB setup now has the full guide on the screen itself: turning on Developer options (tapping
+  the MIUI version seven times), USB debugging and USB debugging (Security settings), Wireless
+  debugging, pairing, connecting with the right port, testing, what to do after a restart, and what
+  each error message means. A "Open About phone" row is there too, so step 1 can be reached from it.
+- Step 3's instruction is now a single line at a smaller size instead of wrapping onto two lines.
+- App icon: the phone handset and the recording light sit closer together (same size, still centred
+  on the safe zone).
+
 ## 1.4.5
 - Fixes found in a full review of the app, none of which change how recording behaves:
   - Settings and the Setup guide no longer talk to the adb socket while the screen is being drawn;

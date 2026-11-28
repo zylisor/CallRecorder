@@ -17,7 +17,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-const val APP_VERSION = "1.4.5"
+const val APP_VERSION = "1.4.6"
 
 object Perm {
     fun has(ctx: Context, permission: String): Boolean {
