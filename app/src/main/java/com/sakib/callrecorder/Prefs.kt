@@ -61,6 +61,15 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("dropUnanswered", true)
         set(v) { sp.edit().putBoolean("dropUnanswered", v).apply() }
 
+    /** Switches in the app: use method D (Shizuku) and/or method E (in-app ADB). */
+    var shizukuEnabled: Boolean
+        get() = if (!sp.contains("shizukuEnabled")) true else sp.getBoolean("shizukuEnabled", true)
+        set(v) { sp.edit().putBoolean("shizukuEnabled", v).apply() }
+
+    var adbEnabled: Boolean
+        get() = if (!sp.contains("adbEnabled")) true else sp.getBoolean("adbEnabled", true)
+        set(v) { sp.edit().putBoolean("adbEnabled", v).apply() }
+
     /** Port of the app's own adb connection (0 = not set up). */
     var adbPort: Int
         get() = sp.getInt("adbPort", 0)

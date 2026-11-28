@@ -142,6 +142,9 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                 }
             }
 
+            SectionTitle("Both voices (internal call audio)")
+            BothVoicesCard(onOpenAdb = { nav(Screen.ADB) })
+
             SectionTitle("Advanced")
             SettingsCard {
                 CardLabel("Recording method")

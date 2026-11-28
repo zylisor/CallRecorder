@@ -107,6 +107,7 @@ fun HomeScreen(nav: (Screen) -> Unit) {
                     }
                 }
             )
+            BothVoicesCard(onOpenAdb = { nav(Screen.ADB) })
             if (searchOpen) {
                 OutlinedTextField(
                     value = query,

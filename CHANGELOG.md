@@ -9,6 +9,9 @@
 - Nothing in method D was changed. Shizuku keeps working exactly as before; in Auto the app uses
   Shizuku first, then the in-app ADB connection, then the normal microphone methods, so one call is
   never lost because of either.
+- Two switches, on the home screen and in Settings > Both voices: one for Shizuku (method D) and
+  one for the in-app ADB connection (method E). Each can be turned on or off by itself; turning one
+  off leaves the other untouched, and with both off the app records through the microphone.
 - New screen Settings > Advanced > In-app ADB setup: pair with a code, connect with the port, and
   Test capture (writes a two second file, no phone call needed). Setup guide step 10 explains it and
   Diagnostics shows the ADB state.

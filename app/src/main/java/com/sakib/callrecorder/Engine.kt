@@ -333,6 +333,7 @@ class CallRecorderEngine(private val ctx: Context) {
      * fails, the normal microphone methods take over, so a call is never lost because of Shizuku.
      */
     private fun tryStartShizuku(): Boolean {
+        if (!prefs.shizukuEnabled) return false
         if (requested != Strategy.SHIZUKU && requested != Strategy.AUTO) return false
         if (!ShizukuHub.isReady()) {
             if (requested == Strategy.SHIZUKU) {
@@ -428,6 +429,7 @@ class CallRecorderEngine(private val ctx: Context) {
      * microphone methods take over, exactly like the Shizuku path.
      */
     private fun tryStartAdb(): Boolean {
+        if (!prefs.adbEnabled) return false
         if (requested != Strategy.ADB && requested != Strategy.AUTO) return false
         if (!AdbHub.isReady()) {
             if (requested == Strategy.ADB) {
