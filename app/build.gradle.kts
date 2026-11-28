@@ -51,6 +51,10 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+        // Kadb is published compiled with a newer Kotlin release. Its bytecode targets the same JVM
+        // and only the metadata version is newer, so let this compiler read it instead of migrating
+        // the whole project to a new Kotlin/Compose toolchain.
+        freeCompilerArgs = freeCompilerArgs + listOf("-Xskip-metadata-version-check")
     }
 
     buildFeatures {
