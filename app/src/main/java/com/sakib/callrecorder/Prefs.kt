@@ -61,6 +61,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("dropUnanswered", true)
         set(v) { sp.edit().putBoolean("dropUnanswered", v).apply() }
 
+    /** Folder the user picked for the recordings (empty = app storage only). */
+    var exportUri: String
+        get() = sp.getString("exportUri", "") ?: ""
+        set(v) { sp.edit().putString("exportUri", v).apply() }
+
     /** Switches in the app: use method D (Shizuku) and/or method E (in-app ADB). */
     var shizukuEnabled: Boolean
         get() = if (!sp.contains("shizukuEnabled")) true else sp.getBoolean("shizukuEnabled", true)

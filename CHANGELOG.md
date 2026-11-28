@@ -9,6 +9,13 @@
 - Nothing in method D was changed. Shizuku keeps working exactly as before; in Auto the app uses
   Shizuku first, then the in-app ADB connection, then the normal microphone methods, so one call is
   never lost because of either.
+- New Settings > Recording folder: pick any folder with the system folder chooser (internal storage,
+  an SD card, anywhere the chooser offers). Every finished recording is also copied there, and
+  "Copy the existing recordings there" copies the older ones too. Deleting a recording in the app
+  removes its copy as well. Recordings still live in app storage, because cutting the ringing off an
+  outgoing call and measuring the audio level need a normal file.
+- Looks: rounded gradient header with a subtitle, softer colours in both themes, a status pill on the
+  home screen, gradient caller bubbles, and tidier section titles and cards.
 - Two switches, on the home screen and in Settings > Both voices: one for Shizuku (method D) and
   one for the in-app ADB connection (method E). Each can be turned on or off by itself; turning one
   off leaves the other untouched, and with both off the app records through the microphone.

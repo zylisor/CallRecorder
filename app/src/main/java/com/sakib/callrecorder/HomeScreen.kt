@@ -41,6 +41,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +77,7 @@ fun HomeScreen(nav: (Screen) -> Unit) {
     Column(modifier = Modifier.fillMaxSize()) {
         GradientHeader(
             title = "Call Recorder",
+            subtitle = "Recorded automatically, kept on this phone",
             leading = {
                 IconButton(onClick = { nav(Screen.SETTINGS) }) {
                     AppIcon(Ico.GEAR, Color.White, 26.dp)
@@ -227,16 +230,27 @@ private fun StatusStrip(micOk: Boolean, onSetup: () -> Unit, onTurnOn: () -> Uni
     }
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = scheme.surface)
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = scheme.surface),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.35f))
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(10.dp).background(color, CircleShape))
-            Spacer(Modifier.width(8.dp))
-            Text(text, color = scheme.onSurface, modifier = Modifier.weight(1f))
+            Box(
+                modifier = Modifier.size(16.dp).background(color.copy(alpha = 0.18f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(Modifier.size(8.dp).background(color, CircleShape))
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text,
+                color = scheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f)
+            )
             if (!AppState.recording) {
                 if (!micOk) {
                     TextButton(onClick = onSetup) { Text("Open setup") }
@@ -277,10 +291,15 @@ private fun RecordingRow(rec: Rec, store: RecordingStore, onRename: () -> Unit, 
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier.size(44.dp).background(scheme.primaryContainer, CircleShape),
+                    modifier = Modifier
+                        .size(46.dp)
+                        .background(
+                            Brush.linearGradient(listOf(scheme.primary, scheme.primaryContainer)),
+                            CircleShape
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(initial, color = scheme.onPrimaryContainer, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(initial, color = scheme.onPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {

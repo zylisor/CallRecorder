@@ -12,8 +12,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 object Palette {
-    val HeaderStart = Color(0xFFC2185B)
-    val HeaderEnd = Color(0xFF6D0F2F)
+    val HeaderStart = Color(0xFFD81B60)
+    val HeaderEnd = Color(0xFF4A0A24)
 }
 
 private val DarkScheme = darkColorScheme(
@@ -23,14 +23,14 @@ private val DarkScheme = darkColorScheme(
     onPrimaryContainer = Color(0xFFFFD9E4),
     secondary = Color(0xFFF48FB1),
     tertiary = Color(0xFF81C784),
-    background = Color(0xFF0F0D0E),
-    onBackground = Color(0xFFEDE0E4),
-    surface = Color(0xFF211A1D),
-    onSurface = Color(0xFFEDE0E4),
-    surfaceVariant = Color(0xFF2E2328),
-    onSurfaceVariant = Color(0xFFC9B6BD),
+    background = Color(0xFF120F12),
+    onBackground = Color(0xFFF1E6EA),
+    surface = Color(0xFF1E181B),
+    onSurface = Color(0xFFF1E6EA),
+    surfaceVariant = Color(0xFF2B2126),
+    onSurfaceVariant = Color(0xFFD2BEC6),
     error = Color(0xFFFF8A80),
-    outline = Color(0xFF6E5A62)
+    outline = Color(0xFF5E4C55)
 )
 
 private val LightScheme = lightColorScheme(
@@ -40,14 +40,14 @@ private val LightScheme = lightColorScheme(
     onPrimaryContainer = Color(0xFF3B0A1D),
     secondary = Color(0xFF8E24AA),
     tertiary = Color(0xFF2E7D32),
-    background = Color(0xFFFFFFFF),
+    background = Color(0xFFFBF7F9),
     onBackground = Color(0xFF1C1B1F),
-    surface = Color(0xFFFDF1F5),
+    surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF1C1B1F),
-    surfaceVariant = Color(0xFFF3DDE4),
-    onSurfaceVariant = Color(0xFF52434A),
+    surfaceVariant = Color(0xFFF6E6EC),
+    onSurfaceVariant = Color(0xFF524349),
     error = Color(0xFFB3261E),
-    outline = Color(0xFF85737A)
+    outline = Color(0xFFE0C8D1)
 )
 
 @Composable

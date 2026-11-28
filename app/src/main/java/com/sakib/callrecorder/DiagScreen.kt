@@ -49,6 +49,7 @@ fun buildReport(ctx: Context): String {
     sb.append("Accessibility service connected: ").append(yn(AppState.accessibilityConnected)).append("\n")
     sb.append("Battery optimisation ignored: ").append(yn(Perm.ignoresBattery(ctx))).append("\n")
     sb.append("Root file found: ").append(yn(RootHelper.isRootPresent())).append("\n")
+    sb.append("Recording folder: ").append(StorageFolder.describe(ctx)).append("\n")
     sb.append("Monitoring service running: ").append(yn(AppState.monitoring)).append("\n")
     sb.append(ShizukuHub.statusText(ctx))
     sb.append(AdbHub.statusText(ctx))

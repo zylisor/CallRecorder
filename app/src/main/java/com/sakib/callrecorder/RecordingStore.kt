@@ -36,6 +36,7 @@ class RecordingStore(ctx: Context) {
         val active: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
     }
 
+    private val appCtx: Context = ctx.applicationContext
     val dir: File = File(ctx.applicationContext.filesDir, "recordings").also { it.mkdirs() }
     private val indexFile: File = File(dir, "index.json")
 
@@ -62,12 +63,15 @@ class RecordingStore(ctx: Context) {
         list.removeAll { it.id == rec.id }
         list.add(rec)
         saveLocked(list)
+        // Copy the finished file into the folder the user picked, if any.
+        StorageFolder.exportInBackground(appCtx, fileFor(rec.id))
     }
 
     fun delete(id: String) = synchronized(LOCK) {
         fileFor(id).delete()
         val list = loadLocked().filter { it.id != id }
         saveLocked(list)
+        StorageFolder.deleteExport(appCtx, id)
     }
 
     fun update(id: String, change: (Rec) -> Rec) = synchronized(LOCK) {

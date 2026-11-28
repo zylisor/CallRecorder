@@ -1,6 +1,8 @@
 package com.sakib.callrecorder
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +42,15 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
     var days by remember { mutableIntStateOf(prefs.autoDeleteDays) }
     var showPin by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
+    var folderName by remember { mutableStateOf(StorageFolder.describe(ctx)) }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            StorageFolder.pick(ctx, uri)
+            folderName = StorageFolder.describe(ctx)
+            StorageFolder.exportAllInBackground(ctx)
+            Toast.makeText(ctx, "Recordings will also be saved in this folder", Toast.LENGTH_LONG).show()
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         GradientHeader(title = "Settings", onBack = onBack)
@@ -105,6 +116,28 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp)
             )
+
+            SectionTitle("Recording folder")
+            SettingsCard {
+                LinkRow("Where recordings are saved", folderName) { pickFolder.launch(null) }
+                RowDivider()
+                LinkRow("Copy the existing recordings there",
+                    "Copies the calls recorded so far into the folder") {
+                    if (StorageFolder.isSet(ctx)) {
+                        StorageFolder.exportAllInBackground(ctx)
+                        Toast.makeText(ctx, "Copying in the background", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(ctx, "Choose a folder first", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                if (StorageFolder.isSet(ctx)) {
+                    RowDivider()
+                    LinkRow("Stop copying to this folder", "Recordings stay in app storage only") {
+                        StorageFolder.clear(ctx)
+                        folderName = StorageFolder.describe(ctx)
+                    }
+                }
+            }
 
             SectionTitle("Appearance")
             SettingsCard {
