@@ -11,8 +11,8 @@ android {
         applicationId = "com.sakib.callrecorder"
         minSdk = 29
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.3.0"
+        versionCode = 13
+        versionName = "1.4.0"
     }
 
     // Release builds are signed with a real key supplied by CI (base64 secret decoded to
@@ -51,6 +51,10 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+        // Kadb is published compiled with a newer Kotlin release. Its bytecode targets the same JVM
+        // and only the metadata version is newer, so let this compiler read it instead of migrating
+        // the whole project to a new Kotlin/Compose toolchain.
+        freeCompilerArgs = freeCompilerArgs + listOf("-Xskip-metadata-version-check")
     }
 
     buildFeatures {
@@ -65,6 +69,12 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // BouncyCastle (pulled in by Kadb for the adb key) ships these in several jars.
+            excludes += "/META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            excludes += "/META-INF/DEPENDENCIES"
+            excludes += "/META-INF/INDEX.LIST"
+            excludes += "/META-INF/LICENSE*"
+            excludes += "/META-INF/NOTICE*"
         }
     }
 }
@@ -72,7 +82,13 @@ android {
 dependencies {
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // The app's own ADB client: pairs with this phone's Wireless debugging and opens a shell as
+    // uid 2000, so method D works without the Shizuku app. Apache-2.0.
+    implementation("com.flyfishxu:kadb:1.3.0")
+    implementation("com.squareup.okio:okio:3.9.1")
     implementation("androidx.core:core-ktx:1.13.1")
+    // Folder chooser support: recordings are copied into the folder the user picks.
+    implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation(platform("androidx.compose:compose-bom:2024.09.00"))
     implementation("androidx.compose.ui:ui")

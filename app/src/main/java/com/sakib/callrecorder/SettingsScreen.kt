@@ -1,6 +1,8 @@
 package com.sakib.callrecorder
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +42,15 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
     var days by remember { mutableIntStateOf(prefs.autoDeleteDays) }
     var showPin by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
+    var folderName by remember { mutableStateOf(StorageFolder.describe(ctx)) }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            StorageFolder.pick(ctx, uri)
+            folderName = StorageFolder.describe(ctx)
+            StorageFolder.exportAllInBackground(ctx)
+            Toast.makeText(ctx, "Recordings will also be saved in this folder", Toast.LENGTH_LONG).show()
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         GradientHeader(title = "Settings", onBack = onBack)
@@ -106,6 +117,28 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp)
             )
 
+            SectionTitle("Recording folder")
+            SettingsCard {
+                LinkRow("Where recordings are saved", folderName) { pickFolder.launch(null) }
+                RowDivider()
+                LinkRow("Copy the existing recordings there",
+                    "Copies the calls recorded so far into the folder") {
+                    if (StorageFolder.isSet(ctx)) {
+                        StorageFolder.exportAllInBackground(ctx)
+                        Toast.makeText(ctx, "Copying in the background", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(ctx, "Choose a folder first", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                if (StorageFolder.isSet(ctx)) {
+                    RowDivider()
+                    LinkRow("Stop copying to this folder", "Recordings stay in app storage only") {
+                        StorageFolder.clear(ctx)
+                        folderName = StorageFolder.describe(ctx)
+                    }
+                }
+            }
+
             SectionTitle("Appearance")
             SettingsCard {
                 RadioRow("Dark pink", "Dark background with pink colours", theme == "dark") {
@@ -142,6 +175,9 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                 }
             }
 
+            SectionTitle("Both voices (internal call audio)")
+            BothVoicesCard(onOpenAdb = { nav(Screen.ADB) })
+
             SectionTitle("Advanced")
             SettingsCard {
                 CardLabel("Recording method")
@@ -161,6 +197,15 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                 RadioRow("C: Root",
                     "Only for rooted phones. Experimental and untested.",
                     strategy == Strategy.ROOT) { strategy = Strategy.ROOT; prefs.strategy = Strategy.ROOT }
+                RadioRow("E: In-app ADB (both voices, no Shizuku app)",
+                    "Same internal call audio as D, but the app starts the recorder itself through its " +
+                        "own adb connection. No Shizuku app needed; needs Wireless debugging on " +
+                        "(Setup guide step 10). Shizuku is still used first in Auto.",
+                    strategy == Strategy.ADB) { strategy = Strategy.ADB; prefs.strategy = Strategy.ADB }
+                LinkRow("In-app ADB setup",
+                    if (AdbHub.isConnected()) "Connected to this phone's adb" else "Pair and connect the app to this phone") {
+                    nav(Screen.ADB)
+                }
                 RowDivider()
                 SwitchRow("Speakerphone automatically",
                     "Android does not let this app record the call's internal sound, so the other " +
@@ -223,7 +268,9 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
             onDismissRequest = { showPrivacy = false },
             title = { Text("Privacy") },
             text = {
-                Text("This app has no internet permission. Recordings, names and settings stay on this phone. " +
+                Text("This app sends nothing anywhere: no server, no account, no analytics. It does ask " +
+                    "for the internet permission, but only to reach this phone's own adb daemon on " +
+                    "127.0.0.1 for recording method E. Recordings, names and settings stay on this phone. " +
                     "Contact names are read only to show who you talked to. Nothing is uploaded or shared " +
                     "unless you tap Share yourself.")
             },

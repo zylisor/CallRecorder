@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.4.0 - method E: both voices without the Shizuku app
+- New recording method E. It records the same internal call audio as method D (your voice AND the
+  other person, no loud speaker), but the app now gets the needed rights itself: it pairs with the
+  phone's own adb daemon through Developer options > Wireless debugging with a six digit code,
+  keeps its own adb key in app storage, and starts the capture helper as the adb user (uid 2000)
+  over 127.0.0.1. No Shizuku app, no computer, no root. Everything stays on the phone.
+- Nothing in method D was changed. Shizuku keeps working exactly as before; in Auto the app uses
+  Shizuku first, then the in-app ADB connection, then the normal microphone methods, so one call is
+  never lost because of either.
+- New Settings > Recording folder: pick any folder with the system folder chooser (internal storage,
+  an SD card, anywhere the chooser offers). Every finished recording is also copied there, and
+  "Copy the existing recordings there" copies the older ones too. Deleting a recording in the app
+  removes its copy as well. Recordings still live in app storage, because cutting the ringing off an
+  outgoing call and measuring the audio level need a normal file.
+- Looks: rounded gradient header with a subtitle, softer colours in both themes, a status pill on the
+  home screen, gradient caller bubbles, and tidier section titles and cards.
+- Two switches, on the home screen and in Settings > Both voices: one for Shizuku (method D) and
+  one for the in-app ADB connection (method E). Each can be turned on or off by itself; turning one
+  off leaves the other untouched, and with both off the app records through the microphone.
+- New screen Settings > Advanced > In-app ADB setup: pair with a code, connect with the port, and
+  Test capture (writes a two second file, no phone call needed). Setup guide step 10 explains it and
+  Diagnostics shows the ADB state.
+- The helper is the same ShellCapture code as method D, started by the app instead of by Shizuku.
+- New permission: INTERNET. Android requires it for any socket, including the loopback one the app
+  uses to talk to this phone's own adb. The app still sends nothing anywhere.
+- Wireless debugging must be turned on again after a phone restart and the connect port changes;
+  while it is off the app falls back to the normal methods.
+
 ## 1.3.0 - method D: both voices through Shizuku (experimental)
 - New recording method D. With Shizuku running, the call is captured as the phone's INTERNAL call
   audio (audio source VOICE_CALL): your voice and the other person, without the loud speaker.

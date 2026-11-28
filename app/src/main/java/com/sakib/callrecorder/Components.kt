@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -38,11 +39,15 @@ fun GradientHeader(
     onBack: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(
+                RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)
+            )
             .background(Brush.horizontalGradient(listOf(Palette.HeaderStart, Palette.HeaderEnd)))
             .statusBarsPadding()
     ) {
@@ -57,13 +62,22 @@ fun GradientHeader(
             } else {
                 Spacer(Modifier.width(16.dp))
             }
-            Text(
-                title,
-                color = Color.White,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    title,
+                    color = Color.White,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.2.sp
+                )
+                if (subtitle != null) {
+                    Text(
+                        subtitle,
+                        color = Color.White.copy(alpha = 0.82f),
+                        fontSize = 12.sp
+                    )
+                }
+            }
             if (trailing != null) trailing()
         }
         content()
@@ -74,9 +88,10 @@ fun GradientHeader(
 fun SectionTitle(text: String) {
     Text(
         text,
-        color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp)
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+        style = MaterialTheme.typography.titleSmall,
+        letterSpacing = 0.6.sp,
+        modifier = Modifier.padding(start = 6.dp, top = 22.dp, bottom = 8.dp)
     )
 }
 
@@ -84,9 +99,10 @@ fun SectionTitle(text: String) {
 fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(content = content)
     }

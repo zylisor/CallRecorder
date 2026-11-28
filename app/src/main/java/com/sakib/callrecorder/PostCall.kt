@@ -107,6 +107,8 @@ object PostCall {
                             notes = old.notes + extra
                         )
                     }
+                    // The file changed (ringing cut off): refresh the copy in the chosen folder.
+                    if (extra.isNotEmpty() && file.exists()) StorageFolder.exportInBackground(app, file)
                     AppLog.d(app, "Call log applied to " + rec.id + " " + extra.trim())
                 }
                 AppState.recordingsTick++

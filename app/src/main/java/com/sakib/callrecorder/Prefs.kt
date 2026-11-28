@@ -61,6 +61,30 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("dropUnanswered", true)
         set(v) { sp.edit().putBoolean("dropUnanswered", v).apply() }
 
+    /** Folder the user picked for the recordings (empty = app storage only). */
+    var exportUri: String
+        get() = sp.getString("exportUri", "") ?: ""
+        set(v) { sp.edit().putString("exportUri", v).apply() }
+
+    /** Switches in the app: use method D (Shizuku) and/or method E (in-app ADB). */
+    var shizukuEnabled: Boolean
+        get() = if (!sp.contains("shizukuEnabled")) true else sp.getBoolean("shizukuEnabled", true)
+        set(v) { sp.edit().putBoolean("shizukuEnabled", v).apply() }
+
+    var adbEnabled: Boolean
+        get() = if (!sp.contains("adbEnabled")) true else sp.getBoolean("adbEnabled", true)
+        set(v) { sp.edit().putBoolean("adbEnabled", v).apply() }
+
+    /** Port of the app's own adb connection (0 = not set up). */
+    var adbPort: Int
+        get() = sp.getInt("adbPort", 0)
+        set(v) { sp.edit().putInt("adbPort", v).apply() }
+
+    /** Last pairing port, only used to pre-fill the field. */
+    var adbPairPort: Int
+        get() = sp.getInt("adbPairPort", 0)
+        set(v) { sp.edit().putInt("adbPairPort", v).apply() }
+
     var autoDeleteDays: Int
         get() = sp.getInt("autoDeleteDays", 0)
         set(v) { sp.edit().putInt("autoDeleteDays", v).apply() }
