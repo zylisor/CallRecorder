@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+- The "Both voices" card (the Shizuku and in-app ADB switches) is no longer on the home screen. It
+  now lives only in Settings > Both voices, so the call list is not pushed down by it.
+
 ## 1.4.0 - method E: both voices without the Shizuku app
 - New recording method E. It records the same internal call audio as method D (your voice AND the
   other person, no loud speaker), but the app now gets the needed rights itself: it pairs with the
