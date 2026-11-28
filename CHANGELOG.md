@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2
+- New app icon: a white phone handset with a recording light, on the app's pink-to-magenta gradient
+  (the old one was a red dot on a blue background). It also has a themed-icon layer, so Android 13+
+  recolours it to match the wallpaper.
+
 ## 1.4.1
 - The "Both voices" card (the Shizuku and in-app ADB switches) is no longer on the home screen. It
   now lives only in Settings > Both voices, so the call list is not pushed down by it.
