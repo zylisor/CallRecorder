@@ -4,7 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -16,7 +18,10 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class Ico { BACK, CHEVRON, SEARCH, GEAR, STAR, STAR_OUTLINE, IN_ARROW, OUT_ARROW }
+enum class Ico {
+    BACK, CHEVRON, SEARCH, GEAR, STAR, STAR_OUTLINE, IN_ARROW, OUT_ARROW,
+    PLAY, PAUSE, MORE, CHECK, CLOSE, SHARE, TRASH
+}
 
 /** Icons are drawn with shapes, so they look the same on every phone font. */
 @Composable
@@ -81,6 +86,63 @@ fun AppIcon(kind: Ico, color: Color, iconSize: Dp = 24.dp) {
                     strokeWidth = sw, cap = StrokeCap.Round)
                 drawLine(color = color, start = Offset(w * 0.24f, w * 0.76f), end = Offset(w * 0.58f, w * 0.76f),
                     strokeWidth = sw, cap = StrokeCap.Round)
+            }
+            Ico.PLAY -> {
+                val path = Path()
+                path.moveTo(w * 0.34f, w * 0.20f)
+                path.lineTo(w * 0.82f, c)
+                path.lineTo(w * 0.34f, w * 0.80f)
+                path.close()
+                drawPath(path = path, color = color, style = Fill)
+            }
+            Ico.PAUSE -> {
+                val barW = w * 0.15f
+                val barH = w * 0.56f
+                val top = c - barH / 2f
+                val r = CornerRadius(w * 0.06f, w * 0.06f)
+                drawRoundRect(color = color, topLeft = Offset(w * 0.30f, top),
+                    size = Size(barW, barH), cornerRadius = r)
+                drawRoundRect(color = color, topLeft = Offset(w * 0.55f, top),
+                    size = Size(barW, barH), cornerRadius = r)
+            }
+            Ico.MORE -> {
+                drawCircle(color = color, radius = w * 0.075f, center = Offset(c, w * 0.22f))
+                drawCircle(color = color, radius = w * 0.075f, center = Offset(c, w * 0.50f))
+                drawCircle(color = color, radius = w * 0.075f, center = Offset(c, w * 0.78f))
+            }
+            Ico.CHECK -> {
+                drawLine(color = color, start = Offset(w * 0.22f, w * 0.52f), end = Offset(w * 0.42f, w * 0.72f),
+                    strokeWidth = sw * 1.15f, cap = StrokeCap.Round)
+                drawLine(color = color, start = Offset(w * 0.42f, w * 0.72f), end = Offset(w * 0.79f, w * 0.30f),
+                    strokeWidth = sw * 1.15f, cap = StrokeCap.Round)
+            }
+            Ico.CLOSE -> {
+                drawLine(color = color, start = Offset(w * 0.26f, w * 0.26f), end = Offset(w * 0.74f, w * 0.74f),
+                    strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(color = color, start = Offset(w * 0.74f, w * 0.26f), end = Offset(w * 0.26f, w * 0.74f),
+                    strokeWidth = sw, cap = StrokeCap.Round)
+            }
+            Ico.SHARE -> {
+                drawLine(color = color, start = Offset(w * 0.68f, w * 0.28f), end = Offset(w * 0.32f, w * 0.47f),
+                    strokeWidth = sw * 0.8f, cap = StrokeCap.Round)
+                drawLine(color = color, start = Offset(w * 0.32f, w * 0.53f), end = Offset(w * 0.68f, w * 0.72f),
+                    strokeWidth = sw * 0.8f, cap = StrokeCap.Round)
+                drawCircle(color = color, radius = w * 0.115f, center = Offset(w * 0.76f, w * 0.24f), style = Fill)
+                drawCircle(color = color, radius = w * 0.115f, center = Offset(w * 0.26f, c), style = Fill)
+                drawCircle(color = color, radius = w * 0.115f, center = Offset(w * 0.76f, w * 0.76f), style = Fill)
+            }
+            Ico.TRASH -> {
+                drawLine(color = color, start = Offset(w * 0.20f, w * 0.30f), end = Offset(w * 0.80f, w * 0.30f),
+                    strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(color = color, start = Offset(w * 0.42f, w * 0.22f), end = Offset(w * 0.58f, w * 0.22f),
+                    strokeWidth = sw, cap = StrokeCap.Round)
+                drawRoundRect(color = color, topLeft = Offset(w * 0.28f, w * 0.34f),
+                    size = Size(w * 0.44f, w * 0.46f), cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
+                    style = Stroke(width = sw))
+                drawLine(color = color, start = Offset(w * 0.43f, w * 0.45f), end = Offset(w * 0.43f, w * 0.69f),
+                    strokeWidth = sw * 0.8f, cap = StrokeCap.Round)
+                drawLine(color = color, start = Offset(w * 0.57f, w * 0.45f), end = Offset(w * 0.57f, w * 0.69f),
+                    strokeWidth = sw * 0.8f, cap = StrokeCap.Round)
             }
             Ico.OUT_ARROW -> {
                 drawLine(color = color, start = Offset(w * 0.22f, w * 0.78f), end = Offset(w * 0.76f, w * 0.24f),

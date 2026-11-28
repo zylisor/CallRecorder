@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.4
+- Recordings list redesign: each call shows a profile circle with the person's initial and a small
+  incoming/outgoing arrow, their name, the number, and the time, day and length of the call.
+- Play is now a round play button on the row itself, and it turns into a pause button while that call
+  is playing; the progress bar appears under the row.
+- Share, rename, delete, favourite and select moved into a three-dot menu at the right of each row.
+- Bulk select: tap the check mark in the top bar or long-press a call, then All / None, share or
+  delete the picked calls together. Picked rows are highlighted.
+- More polish: rounder rows with a soft border, selected-row tint, tidier spacing.
+
 ## 1.4.3
 - App icon centring: the handset and the recording light are now one group whose combined bounds are
   centred on the icon, instead of being pulled to the lower left. Looks straight inside round,

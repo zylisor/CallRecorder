@@ -17,7 +17,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-const val APP_VERSION = "1.4.3"
+const val APP_VERSION = "1.4.4"
 
 object Perm {
     fun has(ctx: Context, permission: String): Boolean {
@@ -96,6 +96,29 @@ object Intents {
         }
     }
 
+    fun shareFiles(ctx: Context, files: List<File>, mime: String) {
+        if (files.isEmpty()) return
+        if (files.size == 1) {
+            shareFile(ctx, files[0], mime)
+            return
+        }
+        try {
+            val uris = ArrayList<Uri>()
+            for (f in files) {
+                uris.add(FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f))
+            }
+            val send = Intent(Intent.ACTION_SEND_MULTIPLE)
+            send.type = mime
+            send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val chooser = Intent.createChooser(send, "Share " + files.size + " recordings")
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(chooser)
+        } catch (e: Exception) {
+            AppLog.d(ctx, "Share failed: " + e.message)
+        }
+    }
+
     fun shareFile(ctx: Context, file: File, mime: String) {
         try {
             val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
@@ -154,6 +177,21 @@ object Fmt {
 
     fun date(ms: Long): String {
         return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(ms))
+    }
+
+    /** "14:32" - the time of the call, for the recording row. */
+    fun clock(ms: Long): String {
+        return SimpleDateFormat("HH:mm", Locale.US).format(Date(ms))
+    }
+
+    /** "28 Nov" - the day of the call. */
+    fun day(ms: Long): String {
+        return SimpleDateFormat("dd MMM", Locale.US).format(Date(ms))
+    }
+
+    fun size(bytes: Long): String {
+        return if (bytes >= 1024L * 1024L) String.format(Locale.US, "%.1f MB", bytes / 1048576.0)
+        else String.format(Locale.US, "%d KB", bytes / 1024L)
     }
 }
 

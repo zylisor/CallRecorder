@@ -2,8 +2,11 @@ package com.sakib.callrecorder
 
 import android.Manifest
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,12 +25,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -41,11 +44,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -60,6 +64,9 @@ fun HomeScreen(nav: (Screen) -> Unit) {
     var searchOpen by remember { mutableStateOf(false) }
     var toRename by remember { mutableStateOf<Rec?>(null) }
     var toDelete by remember { mutableStateOf<Rec?>(null) }
+    var selecting by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var askDeleteMany by remember { mutableStateOf(false) }
     val resume = AppState.resumeTick
     val micOk = remember(resume) { Perm.has(ctx, Manifest.permission.RECORD_AUDIO) }
 
@@ -73,6 +80,8 @@ fun HomeScreen(nav: (Screen) -> Unit) {
         query.isBlank() || r.contact.contains(query, true) ||
             r.number.contains(query, true) || r.name.contains(query, true)
     }
+    val pickedRecs = shown.filter { it.id in picked }
+    val pickedFiles = pickedRecs.map { store.fileFor(it.id) }.filter { it.exists() }
 
     Column(modifier = Modifier.fillMaxSize()) {
         GradientHeader(
@@ -84,11 +93,25 @@ fun HomeScreen(nav: (Screen) -> Unit) {
                 }
             },
             trailing = {
-                IconButton(onClick = {
-                    searchOpen = !searchOpen
-                    if (!searchOpen) query = ""
-                }) {
-                    AppIcon(Ico.SEARCH, Color.White, 22.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (shown.isNotEmpty()) {
+                        IconButton(onClick = {
+                            if (selecting) {
+                                selecting = false
+                                picked = emptySet()
+                            } else {
+                                selecting = true
+                            }
+                        }) {
+                            AppIcon(if (selecting) Ico.CLOSE else Ico.CHECK, Color.White, 22.dp)
+                        }
+                    }
+                    IconButton(onClick = {
+                        searchOpen = !searchOpen
+                        if (!searchOpen) query = ""
+                    }) {
+                        AppIcon(Ico.SEARCH, Color.White, 22.dp)
+                    }
                 }
             }
         ) {
@@ -100,16 +123,33 @@ fun HomeScreen(nav: (Screen) -> Unit) {
         }
 
         Column(modifier = Modifier.weight(1f).navigationBarsPadding()) {
-            StatusStrip(
-                micOk = micOk,
-                onSetup = { nav(Screen.SETUP) },
-                onTurnOn = {
-                    Prefs(ctx).monitoringWanted = true
-                    if (!Svc.start(ctx)) {
-                        Toast.makeText(ctx, "Could not start. Open Settings > Setup guide.", Toast.LENGTH_LONG).show()
+            if (selecting) {
+                SelectionBar(
+                    count = pickedRecs.size,
+                    allSelected = shown.isNotEmpty() && pickedRecs.size == shown.size,
+                    onClose = {
+                        selecting = false
+                        picked = emptySet()
+                    },
+                    onAll = {
+                        picked = if (pickedRecs.size == shown.size) emptySet()
+                        else shown.map { it.id }.toSet()
+                    },
+                    onShare = { Intents.shareFiles(ctx, pickedFiles, "audio/mp4") },
+                    onDelete = { askDeleteMany = true }
+                )
+            } else {
+                StatusStrip(
+                    micOk = micOk,
+                    onSetup = { nav(Screen.SETUP) },
+                    onTurnOn = {
+                        Prefs(ctx).monitoringWanted = true
+                        if (!Svc.start(ctx)) {
+                            Toast.makeText(ctx, "Could not start. Open Settings > Setup guide.", Toast.LENGTH_LONG).show()
+                        }
                     }
-                }
-            )
+                )
+            }
             if (searchOpen) {
                 OutlinedTextField(
                     value = query,
@@ -133,14 +173,27 @@ fun HomeScreen(nav: (Screen) -> Unit) {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(shown, key = { it.id }) { rec ->
                         RecordingRow(
                             rec = rec,
                             store = store,
+                            selecting = selecting,
+                            selected = rec.id in picked,
+                            onToggleSelect = {
+                                picked = if (rec.id in picked) picked - rec.id else picked + rec.id
+                            },
+                            onStartSelecting = {
+                                selecting = true
+                                picked = picked + rec.id
+                            },
                             onRename = { toRename = rec },
-                            onDelete = { toDelete = rec }
+                            onDelete = { toDelete = rec },
+                            onFavourite = {
+                                store.setFavorite(rec.id, !rec.fav)
+                                AppState.recordingsTick++
+                            }
                         )
                     }
                 }
@@ -188,6 +241,27 @@ fun HomeScreen(nav: (Screen) -> Unit) {
             dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancel") } }
         )
     }
+
+    if (askDeleteMany) {
+        AlertDialog(
+            onDismissRequest = { askDeleteMany = false },
+            title = { Text("Delete " + pickedRecs.size + " recordings?") },
+            text = { Text("This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    for (r in pickedRecs) {
+                        if (Player.playingId == r.id) Player.release()
+                        store.delete(r.id)
+                    }
+                    askDeleteMany = false
+                    selecting = false
+                    picked = emptySet()
+                    AppState.recordingsTick++
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { askDeleteMany = false }) { Text("Cancel") } }
+        )
+    }
 }
 
 @Composable
@@ -206,6 +280,44 @@ private fun TabItem(icon: Ico, label: String, selected: Boolean, onClick: () -> 
                 .height(3.dp)
                 .background(if (selected) Color.White else Color.Transparent)
         )
+    }
+}
+
+@Composable
+private fun SelectionBar(
+    count: Int,
+    allSelected: Boolean,
+    onClose: () -> Unit,
+    onAll: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = scheme.surfaceVariant),
+        border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.35f))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onClose) { AppIcon(Ico.CLOSE, scheme.onSurfaceVariant, 20.dp) }
+            Text(
+                if (count == 0) "Select recordings" else count.toString() + " selected",
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onAll) { Text(if (allSelected) "None" else "All") }
+            IconButton(enabled = count > 0, onClick = onShare) {
+                AppIcon(Ico.SHARE, if (count > 0) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.4f), 20.dp)
+            }
+            IconButton(enabled = count > 0, onClick = onDelete) {
+                AppIcon(Ico.TRASH, if (count > 0) scheme.error else scheme.onSurfaceVariant.copy(alpha = 0.4f), 20.dp)
+            }
+        }
     }
 }
 
@@ -262,10 +374,31 @@ private fun StatusStrip(micOk: Boolean, onSetup: () -> Unit, onTurnOn: () -> Uni
 }
 
 @Composable
-private fun RecordingRow(rec: Rec, store: RecordingStore, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun MetaDot() {
+    Box(
+        Modifier
+            .padding(horizontal = 6.dp)
+            .size(3.dp)
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), CircleShape)
+    )
+}
+
+@Composable
+private fun RecordingRow(
+    rec: Rec,
+    store: RecordingStore,
+    selecting: Boolean,
+    selected: Boolean,
+    onToggleSelect: () -> Unit,
+    onStartSelecting: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    onFavourite: () -> Unit
+) {
     val ctx = LocalContext.current
     val scheme = MaterialTheme.colorScheme
-    var expanded by remember(rec.id) { mutableStateOf(false) }
+    var menuOpen by remember(rec.id) { mutableStateOf(false) }
+    var details by remember(rec.id) { mutableStateOf(false) }
     val active = Player.playingId == rec.id
 
     val who = when {
@@ -274,87 +407,223 @@ private fun RecordingRow(rec: Rec, store: RecordingStore, onRename: () -> Unit, 
         rec.number.isNotBlank() -> rec.number
         else -> "Unknown caller"
     }
-    val showNumber = rec.number.isNotBlank() && who != rec.number
-    val sub = Fmt.date(rec.startedAt) + "  |  " + Fmt.dur(rec.durationMs) +
-        (if (showNumber) "  |  " + rec.number else "")
     val initial = who.trim().firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?"
+    val outgoing = rec.direction == "outgoing"
+    val file = store.fileFor(rec.id)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = scheme.surface)
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) scheme.primaryContainer.copy(alpha = 0.40f) else scheme.surface
+        ),
+        border = BorderStroke(
+            1.dp,
+            if (selected) scheme.primary.copy(alpha = 0.75f) else scheme.outline.copy(alpha = 0.20f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(rec.id, selecting) {
+                        detectTapGestures(
+                            onTap = { if (selecting) onToggleSelect() else details = !details },
+                            onLongPress = { if (selecting) onToggleSelect() else onStartSelecting() }
+                        )
+                    },
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .background(
-                            Brush.linearGradient(listOf(scheme.primary, scheme.primaryContainer)),
-                            CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(initial, color = scheme.onPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                // Profile: initials in a gradient circle, with the call direction on it.
+                Box {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .background(
+                                Brush.linearGradient(listOf(scheme.primary, scheme.primaryContainer)),
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(initial, color = scheme.onPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (selecting) {
+                        Box(
+                            Modifier
+                                .size(48.dp)
+                                .border(
+                                    width = 2.dp,
+                                    color = if (selected) scheme.primary else scheme.outline.copy(alpha = 0.5f),
+                                    shape = CircleShape
+                                )
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(19.dp)
+                            .background(scheme.surface, CircleShape),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (selecting && selected) {
+                            AppIcon(Ico.CHECK, scheme.primary, 13.dp)
+                        } else {
+                            AppIcon(if (outgoing) Ico.OUT_ARROW else Ico.IN_ARROW, scheme.primary, 11.dp)
+                        }
+                    }
                 }
+
                 Spacer(Modifier.width(12.dp))
+
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(who, color = scheme.onSurface, style = MaterialTheme.typography.titleMedium)
-                    Text(sub, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        who,
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (rec.number.isNotBlank()) {
+                        Text(
+                            rec.number,
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            Fmt.clock(rec.startedAt),
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        MetaDot()
+                        Text(
+                            Fmt.day(rec.startedAt),
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        MetaDot()
+                        Text(
+                            Fmt.dur(rec.durationMs),
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        if (rec.fav) {
+                            Spacer(Modifier.width(6.dp))
+                            AppIcon(Ico.STAR, scheme.primary, 13.dp)
+                        }
+                    }
                     if (rec.quality == "SILENT" || rec.quality == "QUIET") {
                         Text(
                             if (rec.quality == "SILENT") "No sound captured - turn on Accessibility (Setup step 5)"
                             else "Very quiet",
-                            color = scheme.error, style = MaterialTheme.typography.bodySmall
+                            color = scheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2
                         )
                     }
                 }
-                IconButton(onClick = {
-                    store.setFavorite(rec.id, !rec.fav)
-                    AppState.recordingsTick++
-                }) {
+
+                // Play / pause, as a button, not a word.
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .background(scheme.primary.copy(alpha = 0.14f), CircleShape)
+                        .clickable {
+                            if (selecting) onToggleSelect() else Player.toggle(rec.id, file)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
                     AppIcon(
-                        if (rec.fav) Ico.STAR else Ico.STAR_OUTLINE,
-                        if (rec.fav) scheme.primary else scheme.onSurfaceVariant,
-                        24.dp
+                        if (active && Player.isPlaying) Ico.PAUSE else Ico.PLAY,
+                        scheme.primary,
+                        20.dp
                     )
+                }
+
+                // Everything else lives behind the three dots.
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        AppIcon(Ico.MORE, scheme.onSurfaceVariant, 20.dp)
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(if (active && Player.isPlaying) "Pause" else "Play") },
+                            onClick = {
+                                menuOpen = false
+                                Player.toggle(rec.id, file)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Share") },
+                            onClick = {
+                                menuOpen = false
+                                Intents.shareFile(ctx, file, "audio/mp4")
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (rec.fav) "Remove from favourites" else "Add to favourites") },
+                            onClick = {
+                                menuOpen = false
+                                onFavourite()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Select") },
+                            onClick = {
+                                menuOpen = false
+                                onStartSelecting()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Rename") },
+                            onClick = {
+                                menuOpen = false
+                                onRename()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete", color = scheme.error) },
+                            onClick = {
+                                menuOpen = false
+                                onDelete()
+                            }
+                        )
+                    }
                 }
             }
 
-            if (expanded) {
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { Player.toggle(rec.id, store.fileFor(rec.id)) }) {
-                        Text(if (active && Player.isPlaying) "Pause" else "Play")
+            if (active) {
+                LaunchedEffect(Player.isPlaying) {
+                    while (Player.isPlaying) {
+                        Player.refresh()
+                        delay(250)
                     }
-                    OutlinedButton(onClick = { Intents.shareFile(ctx, store.fileFor(rec.id), "audio/mp4") }) {
-                        Text("Share")
-                    }
-                    TextButton(onClick = onRename) { Text("Rename") }
-                    TextButton(onClick = onDelete) { Text("Delete") }
                 }
-                if (active) {
-                    LaunchedEffect(Player.isPlaying) {
-                        while (Player.isPlaying) {
-                            Player.refresh()
-                            delay(250)
-                        }
-                    }
-                    val maxMs = if (Player.durMs > 0) Player.durMs.toFloat() else 1f
-                    Slider(
-                        value = Player.posMs.toFloat().coerceIn(0f, maxMs),
-                        onValueChange = { Player.seekTo(it.toInt()) },
-                        valueRange = 0f..maxMs
-                    )
-                    Text(
-                        Fmt.dur(Player.posMs.toLong()) + " / " + Fmt.dur(Player.durMs.toLong()),
-                        color = scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
+                val maxMs = if (Player.durMs > 0) Player.durMs.toFloat() else 1f
+                Slider(
+                    value = Player.posMs.toFloat().coerceIn(0f, maxMs),
+                    onValueChange = { Player.seekTo(it.toInt()) },
+                    valueRange = 0f..maxMs,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+                Text(
+                    Fmt.dur(Player.posMs.toLong()) + " / " + Fmt.dur(Player.durMs.toLong()),
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            } else if (details) {
+                Text(
+                    rec.strategy + " - " + rec.source + " - " + Fmt.size(rec.sizeBytes),
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 6.dp, start = 4.dp)
+                )
             }
         }
     }
