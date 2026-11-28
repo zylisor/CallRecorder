@@ -161,6 +161,15 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                 RadioRow("C: Root",
                     "Only for rooted phones. Experimental and untested.",
                     strategy == Strategy.ROOT) { strategy = Strategy.ROOT; prefs.strategy = Strategy.ROOT }
+                RadioRow("E: In-app ADB (both voices, no Shizuku app)",
+                    "Same internal call audio as D, but the app starts the recorder itself through its " +
+                        "own adb connection. No Shizuku app needed; needs Wireless debugging on " +
+                        "(Setup guide step 10). Shizuku is still used first in Auto.",
+                    strategy == Strategy.ADB) { strategy = Strategy.ADB; prefs.strategy = Strategy.ADB }
+                LinkRow("In-app ADB setup",
+                    if (AdbHub.isConnected()) "Connected to this phone's adb" else "Pair and connect the app to this phone") {
+                    nav(Screen.ADB)
+                }
                 RowDivider()
                 SwitchRow("Speakerphone automatically",
                     "Android does not let this app record the call's internal sound, so the other " +

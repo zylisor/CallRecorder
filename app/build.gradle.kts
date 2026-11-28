@@ -11,8 +11,8 @@ android {
         applicationId = "com.sakib.callrecorder"
         minSdk = 29
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.3.0"
+        versionCode = 13
+        versionName = "1.4.0"
     }
 
     // Release builds are signed with a real key supplied by CI (base64 secret decoded to
@@ -72,6 +72,10 @@ android {
 dependencies {
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // The app's own ADB client: pairs with this phone's Wireless debugging and opens a shell as
+    // uid 2000, so method D works without the Shizuku app. Apache-2.0.
+    implementation("com.flyfishxu:kadb:2.1.5")
+    implementation("com.squareup.okio:okio:3.9.1")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation(platform("androidx.compose:compose-bom:2024.09.00"))

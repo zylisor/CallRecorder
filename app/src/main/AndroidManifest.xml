@@ -3,6 +3,9 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Only for the app's own adb connection: it talks to 127.0.0.1 (this phone) and nothing else.
+         Android requires this permission for any socket, even a loopback one. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 
     <queries>

@@ -18,7 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 
-enum class Screen { HOME, SETTINGS, SETUP, DIAG, HELP, LIST_SELECTED, LIST_IGNORED }
+enum class Screen { HOME, SETTINGS, SETUP, DIAG, HELP, LIST_SELECTED, LIST_IGNORED, ADB }
 
 class MainActivity : ComponentActivity() {
     private var stoppedAt = 0L
@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         autoStartMonitoring()
         ShizukuHub.ensureBound()
+        AdbHub.connectIfConfigured(this)
         AppState.resumeTick++
     }
 
@@ -102,10 +103,11 @@ fun AppRoot() {
     when (current) {
         Screen.HOME -> HomeScreen(nav = push)
         Screen.SETTINGS -> SettingsScreen(nav = push, onBack = pop)
-        Screen.SETUP -> SetupScreen(onBack = pop)
+        Screen.SETUP -> SetupScreen(onBack = pop, onOpenAdb = { push(Screen.ADB) })
         Screen.DIAG -> DiagScreen(onBack = pop)
         Screen.HELP -> HelpScreen(onBack = pop)
         Screen.LIST_SELECTED -> ContactListScreen(kind = "selected", onBack = pop)
         Screen.LIST_IGNORED -> ContactListScreen(kind = "ignored", onBack = pop)
+        Screen.ADB -> AdbScreen(onBack = pop)
     }
 }

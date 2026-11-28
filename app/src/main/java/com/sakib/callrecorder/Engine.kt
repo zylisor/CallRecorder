@@ -19,11 +19,13 @@ object Strategy {
     const val MIC = "mic"
     const val ROOT = "root"
     const val SHIZUKU = "shizuku"
+    const val ADB = "adb"
 
     const val LABEL_A = "A (accessibility)"
     const val LABEL_B = "B (microphone)"
     const val LABEL_C = "C (root)"
     const val LABEL_D = "D (Shizuku, both sides)"
+    const val LABEL_E = "E (in-app ADB, both sides)"
 
     // VOICE_RECOGNITION comes first. On Android 10+ with the accessibility service on, the call
     // mutes plain MIC, while VOICE_RECOGNITION still delivers audio; MIC first cost the first 4 s
@@ -65,6 +67,7 @@ object Strategy {
                 }
             }
             MIC -> addMic(LABEL_B)
+            ADB -> addMic(LABEL_B)
             else -> {
                 if (accOn) addMic(LABEL_A) else addMic(LABEL_B)
                 if (rootOn) list.add(rootCandidate)
@@ -217,6 +220,7 @@ class CallRecorderEngine(private val ctx: Context) {
     private var requested = Strategy.AUTO
     private val notes = StringBuilder()
     private var shellActive = false
+    private var adbActive = false
 
     @Volatile
     var isRecording = false
@@ -267,7 +271,9 @@ class CallRecorderEngine(private val ctx: Context) {
         attempts.clear()
         file = trackedFile()
         shellActive = false
+        adbActive = false
         if (tryStartShizuku()) return
+        if (tryStartAdb()) return
 
         if (prefs.speakerAuto) {
             speakerOn = AudioHelper.enableSpeaker(ctx)
@@ -415,6 +421,90 @@ class CallRecorderEngine(private val ctx: Context) {
         return rec
     }
 
+    /**
+     * Method E: the same internal call audio as method D, but captured by a helper that the app
+     * starts itself through its own adb connection, so the Shizuku app is not needed. Used when the
+     * method is Auto or E and the in-app ADB connection is up. If anything fails the normal
+     * microphone methods take over, exactly like the Shizuku path.
+     */
+    private fun tryStartAdb(): Boolean {
+        if (requested != Strategy.ADB && requested != Strategy.AUTO) return false
+        if (!AdbHub.isReady()) {
+            if (requested == Strategy.ADB) {
+                notes.append("Method E (in-app ADB) was chosen but the app is not connected to the phone's ADB. Using the normal method instead.\n")
+            }
+            return false
+        }
+        val f = file ?: return false
+        val err = AdbHub.startCapture(ctx, f.name)
+        if (err.isNotEmpty()) {
+            notes.append("In-app ADB capture could not start: " + err + ". Using the normal method instead.\n")
+            AppLog.d(ctx, "In-app ADB capture failed to start: " + err)
+            return false
+        }
+        adbActive = true
+        attemptStart = SystemClock.elapsedRealtime()
+        candidates = listOf(Candidate(Strategy.LABEL_E, MediaRecorder.AudioSource.VOICE_CALL, "VOICE_CALL"))
+        idx = 0
+        peak = 0
+        samples = 0
+        active = 0
+        notes.append("Started: " + Strategy.LABEL_E + " / VOICE_CALL (both voices through the app's own adb connection, the loud speaker is not needed)\n")
+        handler.removeCallbacks(poll)
+        handler.postDelayed(poll, POLL_MS)
+        isRecording = true
+        AppState.recording = true
+        AppState.liveWith = liveText()
+        Notifs.update(ctx, "Recording: " + liveText())
+        AppLog.d(ctx, "Recording started with in-app ADB: " + f.name)
+        return true
+    }
+
+    /** Ends a method E recording: stops the ADB helper, pulls the file in, judges the sound. */
+    private fun stopAdb(): Rec? {
+        adbActive = false
+        val durationMs = SystemClock.elapsedRealtime() - callStartElapsed
+        val f = file
+        if (f == null) {
+            finishFailure("No file for the in-app ADB recording.")
+            return null
+        }
+        val msg = AdbHub.stopCapture(ctx, f)
+        if (msg.isNotEmpty()) notes.append("In-app ADB stop: " + msg + "\n")
+        if (!f.exists() || f.length() < 1500L) {
+            f.delete()
+            finishFailure("The in-app ADB recording was empty or could not be saved.")
+            return null
+        }
+
+        val level = AudioProbe.peakOf(f) ?: -1
+        val size = f.length()
+        if (level >= 0) peak = maxOf(peak, level)
+        val shown = if (level >= 0) level else peak
+        val activePct = if (samples > 0) (active * 100) / samples else 0
+        val quality = if (shown <= 0) "SILENT" else if (shown < QUIET_PEAK) "QUIET" else "OK"
+        if (quality == "SILENT") {
+            notes.append("Nothing was captured. Open Settings > Advanced > In-app ADB and tap Test capture, and check that Wireless debugging is still on.\n")
+        }
+        notes.append("Result: " + quality + ", peak=" + shown + ", active=" + activePct + "%\n")
+
+        val rec = Rec(
+            id = f.name, name = "", startedAt = callStartWall, durationMs = durationMs,
+            direction = direction, number = number, strategy = Strategy.LABEL_E, source = "VOICE_CALL",
+            peak = shown, activePct = activePct, quality = quality, speaker = false,
+            notes = notes.toString(), sizeBytes = size, contact = contact
+        )
+        store.add(rec)
+        RecordingStore.active.clear()
+        prefs.lastReport = buildReport(rec.quality)
+        AppLog.d(ctx, "Recording saved (in-app ADB): " + f.name + " quality=" + quality + " peak=" + shown)
+        AppState.recording = false
+        AppState.liveWith = ""
+        AppState.recordingsTick++
+        Notifs.update(ctx, "Ready - waiting for calls")
+        return rec
+    }
+
     private fun startFromIdx(): Boolean {
         while (idx < candidates.size) {
             if (begin(candidates[idx])) {
@@ -463,6 +553,14 @@ class CallRecorderEngine(private val ctx: Context) {
     }
 
     private fun tick() {
+        if (adbActive) {
+            val a = AdbHub.peak()
+            samples++
+            if (a > peak) peak = a
+            if (a > ACTIVE_LEVEL) active++
+            handler.postDelayed(poll, POLL_MS)
+            return
+        }
         if (shellActive) {
             val a = ShizukuHub.peak()
             samples++
@@ -512,6 +610,7 @@ class CallRecorderEngine(private val ctx: Context) {
         isRecording = false
         handler.removeCallbacksAndMessages(null)
         if (shellActive) return stopShizuku()
+        if (adbActive) return stopAdb()
 
         // Measured from the start of the call, not from the last audio source attempt.
         val durationMs = SystemClock.elapsedRealtime() - callStartElapsed
@@ -639,6 +738,10 @@ class CallRecorderEngine(private val ctx: Context) {
         if (shellActive) {
             shellActive = false
             ShizukuHub.stopCapture()
+        }
+        if (adbActive) {
+            adbActive = false
+            AdbHub.abortCapture()
         }
         releaseRecorder(true)
         // Throw away the other attempts too, so no orphan files show up in the list.

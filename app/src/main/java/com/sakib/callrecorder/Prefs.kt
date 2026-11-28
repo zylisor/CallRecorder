@@ -61,6 +61,16 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("dropUnanswered", true)
         set(v) { sp.edit().putBoolean("dropUnanswered", v).apply() }
 
+    /** Port of the app's own adb connection (0 = not set up). */
+    var adbPort: Int
+        get() = sp.getInt("adbPort", 0)
+        set(v) { sp.edit().putInt("adbPort", v).apply() }
+
+    /** Last pairing port, only used to pre-fill the field. */
+    var adbPairPort: Int
+        get() = sp.getInt("adbPairPort", 0)
+        set(v) { sp.edit().putInt("adbPairPort", v).apply() }
+
     var autoDeleteDays: Int
         get() = sp.getInt("autoDeleteDays", 0)
         set(v) { sp.edit().putInt("autoDeleteDays", v).apply() }

@@ -34,7 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun SetupScreen(onBack: () -> Unit) {
+fun SetupScreen(onBack: () -> Unit, onOpenAdb: () -> Unit = {}) {
     val ctx = LocalContext.current
     // Reading this state makes every card re-check its permission when the app comes back.
     @Suppress("UNUSED_VARIABLE")
@@ -187,7 +187,30 @@ fun SetupScreen(onBack: () -> Unit) {
                 }
             }
 
-            Step("10. Finish", "", null,
+            val adbReady = AdbHub.isConnected()
+            Step("10. Both voices without the Shizuku app (alternative to step 9)",
+                if (adbReady) "Connected" else "Not set up",
+                adbReady,
+                "Step 9 uses the Shizuku app. This step does the same thing without it: the app pairs " +
+                    "with the phone's own adb daemon through Wireless debugging, keeps its own adb key, " +
+                    "and starts the recorder as the adb user itself. Nothing leaves the phone.\n\n" +
+                    "1) Settings > Additional settings > Developer options: turn on 'USB debugging' and, " +
+                    "on Xiaomi, 'USB debugging (Security settings)'.\n" +
+                    "2) Turn on 'Wireless debugging' and stay on this Wi-Fi.\n" +
+                    "3) On that same screen tap 'Pair device with pairing code', copy the code and port, " +
+                    "and enter them on the next screen.\n" +
+                    "4) Tap 'Connect' with the port shown next to 'IP address & Port', then 'Test capture'.\n\n" +
+                    "Wireless debugging has to be turned on again after every phone restart (the port " +
+                    "changes too). While it is off the app simply uses the normal methods, and Shizuku " +
+                    "still works exactly as before.") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onOpenAdb) {
+                        Text(if (adbReady) "In-app ADB (connected)" else "Open in-app ADB setup")
+                    }
+                }
+            }
+
+            Step("11. Finish", "", null,
                 "Starts the recorder. Android also starts a small hidden status entry for it, which you " +
                     "will not see. After a phone restart, open this app once so Android allows the " +
                     "microphone service to start. Recordings only have sound when step 5 is done, and " +

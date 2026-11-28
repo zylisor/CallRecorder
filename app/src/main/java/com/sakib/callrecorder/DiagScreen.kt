@@ -51,6 +51,7 @@ fun buildReport(ctx: Context): String {
     sb.append("Root file found: ").append(yn(RootHelper.isRootPresent())).append("\n")
     sb.append("Monitoring service running: ").append(yn(AppState.monitoring)).append("\n")
     sb.append(ShizukuHub.statusText(ctx))
+    sb.append(AdbHub.statusText(ctx))
     sb.append("Auto-record: ").append(yn(p.autoRecord)).append("\n")
     sb.append("Strategy setting: ").append(p.strategy).append("\n")
     sb.append("Speakerphone auto-on: ").append(yn(p.speakerAuto)).append("\n")
