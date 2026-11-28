@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.3
+- App icon centring: the handset and the recording light are now one group whose combined bounds are
+  centred on the icon, instead of being pulled to the lower left. Looks straight inside round,
+  squircle and square launcher masks.
+
 ## 1.4.2
 - New app icon: a white phone handset with a recording light, on the app's pink-to-magenta gradient
   (the old one was a red dot on a blue background). It also has a themed-icon layer, so Android 13+
