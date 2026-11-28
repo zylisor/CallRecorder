@@ -60,7 +60,6 @@ jobs:
           if-no-files-found: error
 
       - name: Publish release
-        if: false
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
