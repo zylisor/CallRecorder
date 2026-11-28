@@ -74,7 +74,7 @@ dependencies {
     implementation("dev.rikka.shizuku:provider:13.1.5")
     // The app's own ADB client: pairs with this phone's Wireless debugging and opens a shell as
     // uid 2000, so method D works without the Shizuku app. Apache-2.0.
-    implementation("com.flyfishxu:kadb:2.1.5")
+    implementation("com.flyfishxu:kadb:1.3.0")
     implementation("com.squareup.okio:okio:3.9.1")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.2")

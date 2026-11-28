@@ -4,10 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import com.flyfishxu.kadb.Kadb
 import com.flyfishxu.kadb.cert.KadbCert
-import com.flyfishxu.kadb.cert.KadbCertPolicy
-import com.flyfishxu.kadb.cert.OkioFilePrivateKeyStore
 import kotlinx.coroutines.runBlocking
-import okio.Path.Companion.toPath
 import java.io.File
 import java.util.Collections
 import java.util.zip.ZipFile
@@ -48,19 +45,32 @@ object AdbHub {
 
     // ------------------------------------------------------------------ key + pairing
 
-    fun keyFile(ctx: Context): File = File(File(ctx.filesDir, "adbkey"), "adbkey.pem")
+    private fun keyDir(ctx: Context): File = File(ctx.filesDir, "adbkey")
 
+    fun keyFile(ctx: Context): File = File(keyDir(ctx), "adbkey.key")
+
+    private fun certFile(ctx: Context): File = File(keyDir(ctx), "adbkey.crt")
+
+    /**
+     * The app's own adb identity. It is generated once and kept in app storage, so the phone's adbd
+     * remembers it and pairing is needed only one time (until Wireless debugging is reset).
+     */
     private fun ensureCert(ctx: Context): String {
         if (certReady) return ""
         return try {
-            val dir = File(ctx.filesDir, "adbkey").also { it.mkdirs() }
-            KadbCert.configure(
-                store = OkioFilePrivateKeyStore(File(dir, "adbkey.pem").absolutePath.toPath()),
-                policy = KadbCertPolicy(),
-                additionalPrivateKeysPem = emptyList<ByteArray>()
-            )
+            val dir = keyDir(ctx).also { it.mkdirs() }
+            val key = File(dir, "adbkey.key")
+            val cert = File(dir, "adbkey.crt")
+            if (key.exists() && cert.exists() && key.length() > 0L && cert.length() > 0L) {
+                KadbCert.set(cert.readBytes(), key.readBytes())
+            } else {
+                val (newCert, newKey) = KadbCert.get()
+                cert.writeBytes(newCert)
+                key.writeBytes(newKey)
+                KadbCert.set(newCert, newKey)
+                AppLog.d(ctx, "ADB: new adb key created")
+            }
             certReady = true
-            AppLog.d(ctx, "ADB: adb key ready at " + File(dir, "adbkey.pem").absolutePath)
             ""
         } catch (t: Throwable) {
             "could not prepare the adb key: " + t.javaClass.simpleName + " " + (t.message ?: "")
