@@ -44,6 +44,11 @@ class CallReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // Only the system's own start-up broadcasts; anything else is ignored.
+        val action = intent.action
+        if (action != Intent.ACTION_BOOT_COMPLETED && action != "android.intent.action.QUICKBOOT_POWERON") {
+            return
+        }
         val p = Prefs(context)
         if (!p.monitoringWanted) return
         AppLog.d(context, "Boot completed")

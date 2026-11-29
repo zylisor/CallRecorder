@@ -11,17 +11,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-object Palette {
-    val HeaderStart = Color(0xFFD81B60)
-    val HeaderEnd = Color(0xFF4A0A24)
-}
-
-private val DarkScheme = darkColorScheme(
-    primary = Color(0xFFF06292),
-    onPrimary = Color(0xFF3B0A1D),
-    primaryContainer = Color(0xFF5A1F36),
-    onPrimaryContainer = Color(0xFFFFD9E4),
-    secondary = Color(0xFFF48FB1),
+/** The neutral parts of the dark look; only the accent colours change with the chosen palette. */
+private fun darkScheme(a: Accent) = darkColorScheme(
+    primary = a.darkPrimary,
+    onPrimary = a.darkOnPrimary,
+    primaryContainer = a.darkPrimaryContainer,
+    onPrimaryContainer = a.darkOnPrimaryContainer,
+    secondary = a.darkPrimary,
     tertiary = Color(0xFF81C784),
     background = Color(0xFF120F12),
     onBackground = Color(0xFFF1E6EA),
@@ -33,12 +29,12 @@ private val DarkScheme = darkColorScheme(
     outline = Color(0xFF5E4C55)
 )
 
-private val LightScheme = lightColorScheme(
-    primary = Color(0xFFC2185B),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFD9E4),
-    onPrimaryContainer = Color(0xFF3B0A1D),
-    secondary = Color(0xFF8E24AA),
+private fun lightScheme(a: Accent) = lightColorScheme(
+    primary = a.lightPrimary,
+    onPrimary = a.lightOnPrimary,
+    primaryContainer = a.lightPrimaryContainer,
+    onPrimaryContainer = a.lightOnPrimaryContainer,
+    secondary = a.lightPrimary,
     tertiary = Color(0xFF2E7D32),
     background = Color(0xFFFBF7F9),
     onBackground = Color(0xFF1C1B1F),
@@ -53,6 +49,7 @@ private val LightScheme = lightColorScheme(
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
     val mode = AppState.themeMode
+    val accent = Accents.current
     val dark = when (mode) {
         "dark" -> true
         "light" -> false
@@ -67,5 +64,5 @@ fun AppTheme(content: @Composable () -> Unit) {
             controller.isAppearanceLightNavigationBars = !dark
         }
     }
-    MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, content = content)
+    MaterialTheme(colorScheme = if (dark) darkScheme(accent) else lightScheme(accent), content = content)
 }

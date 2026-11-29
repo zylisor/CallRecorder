@@ -18,7 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 
-enum class Screen { HOME, SETTINGS, SETUP, DIAG, HELP, LIST_SELECTED, LIST_IGNORED, ADB }
+enum class Screen { HOME, PLAYER, PROFILE, SETTINGS, SETUP, DIAG, HELP, LIST_SELECTED, LIST_IGNORED, ADB }
 
 class MainActivity : ComponentActivity() {
     private var stoppedAt = 0L
@@ -29,6 +29,12 @@ class MainActivity : ComponentActivity() {
         Notifs.ensureChannels(this)
         val prefs = Prefs(this)
         AppState.themeMode = prefs.theme
+        AppState.accentMode = prefs.accent
+        // An installed update resets the launcher aliases to the manifest default, so put the
+        // icon colour the user picked back.
+        if (prefs.iconVariant != "pink" && !IconSwitch.isEnabled(this, prefs.iconVariant)) {
+            IconSwitch.apply(this, prefs.iconVariant)
+        }
         // Only lock on a fresh start, not when the screen is recreated (for example on rotation).
         AppState.locked = prefs.lockEnabled && prefs.pinHash.isNotEmpty() && !AppState.unlocked
         autoStartMonitoring()
@@ -102,6 +108,8 @@ fun AppRoot() {
 
     when (current) {
         Screen.HOME -> HomeScreen(nav = push)
+        Screen.PLAYER -> PlayerScreen(onBack = pop)
+        Screen.PROFILE -> ProfileScreen(nav = push, onBack = pop)
         Screen.SETTINGS -> SettingsScreen(nav = push, onBack = pop)
         Screen.SETUP -> SetupScreen(onBack = pop, onOpenAdb = { push(Screen.ADB) })
         Screen.DIAG -> DiagScreen(onBack = pop)

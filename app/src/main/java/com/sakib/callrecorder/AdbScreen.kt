@@ -205,7 +205,7 @@ fun AdbScreen(onBack: () -> Unit) {
                         value = connPort,
                         onValueChange = { v -> connPort = v.filter { it.isDigit() }.take(6) },
                         singleLine = true,
-                        label = { Text("Connect port") },
+                        label = { Text("Port", fontSize = 12.sp, maxLines = 1) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f)
                     )

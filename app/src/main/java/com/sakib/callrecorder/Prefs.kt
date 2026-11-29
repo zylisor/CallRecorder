@@ -27,6 +27,16 @@ class Prefs(ctx: Context) {
         get() = sp.getString("theme", "dark") ?: "dark"
         set(v) { sp.edit().putString("theme", v).apply() }
 
+    /** pink | blue | teal | purple | orange | graphite */
+    var accent: String
+        get() = sp.getString("accent", "pink") ?: "pink"
+        set(v) { sp.edit().putString("accent", v).apply() }
+
+    /** Launcher icon colour, see [IconSwitch]. */
+    var iconVariant: String
+        get() = sp.getString("iconVariant", "pink") ?: "pink"
+        set(v) { sp.edit().putString("iconVariant", v).apply() }
+
     var lockEnabled: Boolean
         get() = sp.getBoolean("lockEnabled", false)
         set(v) { sp.edit().putBoolean("lockEnabled", v).apply() }
@@ -88,6 +98,11 @@ class Prefs(ctx: Context) {
     var autoDeleteDays: Int
         get() = sp.getInt("autoDeleteDays", 0)
         set(v) { sp.edit().putInt("autoDeleteDays", v).apply() }
+
+    /** Name shown on the Profile screen (empty = not set yet). */
+    var profileName: String
+        get() = sp.getString("profileName", "") ?: ""
+        set(v) { sp.edit().putString("profileName", v).apply() }
 
     var setupDone: Boolean
         get() = sp.getBoolean("setupDone", false)

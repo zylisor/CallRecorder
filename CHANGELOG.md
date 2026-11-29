@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.4.7
+- Call direction is colour-coded: the Incoming tab and every incoming call show a green arrow, the
+  Outgoing tab and every outgoing call a red one.
+- Appearance: pick an accent colour - Pink, Blue, Teal, Purple, Orange or Graphite - and the
+  header gradient, buttons, tabs and highlights change with it. Dark, White and Follow phone still
+  choose the background.
+- New "App icon" section in Settings: the same handset icon on a Pink, Black, White, Blue, Teal,
+  Purple, Orange or Graphite background. The launcher can take a few seconds to show the new one.
+- Profile replaces the settings button on the home screen: tap the round avatar in the top left to
+  open My Profile. You can pick a photo from the phone, remove it, and set the name that is shown.
+  The photo is copied into the app's own storage and shrunk to 512 px; nothing is uploaded.
+- The Settings screen is unchanged and now opens from the profile (My Profile > Open settings);
+  every option is exactly where it was inside it.
+- Playing a recording now opens a music-player screen instead of the small bar under the row: the
+  person's picture in the middle, then their name and number, the call's time, day, direction and
+  length, a seek bar, and play/pause with previous and next buttons that move through the list of
+  calls you are looking at. One call rolls into the next when it ends.
+- Bulk selecting shows a tick on every row: a filled circle with a check mark once the call is
+  picked, an empty ring while it is not, next to the tinted card.
+- Recordings now open on an "All" tab, with every call in one list; Incoming, Outgoing and
+  Favourite sit next to it and work as before.
+- In-app ADB: the port field in step 3 no longer wraps its label onto two lines.
+- The launcher icon art is now also shipped as ordinary PNG icons for every screen density, so
+  installers and security scanners that cannot read Android's adaptive icon show the new handset
+  icon instead of an old cached one.
+
 ## 1.4.6
 - In-app ADB setup now has the full guide on the screen itself: turning on Developer options (tapping
   the MIUI version seven times), USB debugging and USB debugging (Security settings), Wireless

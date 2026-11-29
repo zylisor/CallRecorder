@@ -62,7 +62,9 @@ object Trimmer {
                 info.offset = 0
                 info.size = size
                 info.presentationTimeUs = t - baseUs
-                info.flags = ex.sampleFlags
+                // Same flag value (1), spelled out for the muxer's own constant.
+                info.flags = if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0)
+                    MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
                 m.writeSampleData(outTrack, buf, info)
                 lastUs = info.presentationTimeUs
                 count++

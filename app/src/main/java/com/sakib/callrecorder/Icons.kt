@@ -20,7 +20,7 @@ import kotlin.math.sin
 
 enum class Ico {
     BACK, CHEVRON, SEARCH, GEAR, STAR, STAR_OUTLINE, IN_ARROW, OUT_ARROW,
-    PLAY, PAUSE, MORE, CHECK, CLOSE, SHARE, TRASH
+    PLAY, PAUSE, MORE, CHECK, CLOSE, SHARE, TRASH, PERSON, CAMERA, LIST, PREV, NEXT
 }
 
 /** Icons are drawn with shapes, so they look the same on every phone font. */
@@ -143,6 +143,67 @@ fun AppIcon(kind: Ico, color: Color, iconSize: Dp = 24.dp) {
                     strokeWidth = sw * 0.8f, cap = StrokeCap.Round)
                 drawLine(color = color, start = Offset(w * 0.57f, w * 0.45f), end = Offset(w * 0.57f, w * 0.69f),
                     strokeWidth = sw * 0.8f, cap = StrokeCap.Round)
+            }
+            Ico.PERSON -> {
+                drawCircle(color = color, radius = w * 0.155f, center = Offset(c, w * 0.31f), style = Fill)
+                drawArc(
+                    color = color,
+                    startAngle = 190f,
+                    sweepAngle = 160f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.20f, w * 0.46f),
+                    size = Size(w * 0.60f, w * 0.60f),
+                    style = Stroke(width = sw * 1.1f, cap = StrokeCap.Round)
+                )
+            }
+            Ico.CAMERA -> {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(w * 0.10f, w * 0.30f),
+                    size = Size(w * 0.80f, w * 0.50f),
+                    cornerRadius = CornerRadius(w * 0.14f, w * 0.14f),
+                    style = Stroke(width = sw)
+                )
+                drawCircle(
+                    color = color,
+                    radius = w * 0.13f,
+                    center = Offset(c, w * 0.55f),
+                    style = Stroke(width = sw)
+                )
+                drawLine(color = color, start = Offset(w * 0.36f, w * 0.30f), end = Offset(w * 0.40f, w * 0.20f),
+                    strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(color = color, start = Offset(w * 0.40f, w * 0.20f), end = Offset(w * 0.60f, w * 0.20f),
+                    strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(color = color, start = Offset(w * 0.60f, w * 0.20f), end = Offset(w * 0.64f, w * 0.30f),
+                    strokeWidth = sw, cap = StrokeCap.Round)
+            }
+            Ico.PREV -> {
+                drawLine(color = color, start = Offset(w * 0.24f, w * 0.24f), end = Offset(w * 0.24f, w * 0.76f),
+                    strokeWidth = sw * 1.1f, cap = StrokeCap.Round)
+                val path = Path()
+                path.moveTo(w * 0.80f, w * 0.22f)
+                path.lineTo(w * 0.36f, c)
+                path.lineTo(w * 0.80f, w * 0.78f)
+                path.close()
+                drawPath(path = path, color = color, style = Fill)
+            }
+            Ico.NEXT -> {
+                drawLine(color = color, start = Offset(w * 0.76f, w * 0.24f), end = Offset(w * 0.76f, w * 0.76f),
+                    strokeWidth = sw * 1.1f, cap = StrokeCap.Round)
+                val path = Path()
+                path.moveTo(w * 0.20f, w * 0.22f)
+                path.lineTo(w * 0.64f, c)
+                path.lineTo(w * 0.20f, w * 0.78f)
+                path.close()
+                drawPath(path = path, color = color, style = Fill)
+            }
+            Ico.LIST -> {
+                for (k in 0 until 3) {
+                    val y = w * (0.30f + k * 0.20f)
+                    drawCircle(color = color, radius = w * 0.055f, center = Offset(w * 0.23f, y))
+                    drawLine(color = color, start = Offset(w * 0.38f, y), end = Offset(w * 0.78f, y),
+                        strokeWidth = sw * 0.9f, cap = StrokeCap.Round)
+                }
             }
             Ico.OUT_ARROW -> {
                 drawLine(color = color, start = Offset(w * 0.22f, w * 0.78f), end = Offset(w * 0.76f, w * 0.24f),

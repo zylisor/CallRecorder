@@ -32,11 +32,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +50,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(nav: (Screen) -> Unit) {
@@ -72,9 +69,10 @@ fun HomeScreen(nav: (Screen) -> Unit) {
 
     val shown = recs.filter { r ->
         when (tab) {
-            0 -> r.direction != "outgoing"
-            1 -> r.direction != "incoming"
-            else -> r.fav
+            1 -> r.direction != "outgoing"
+            2 -> r.direction != "incoming"
+            3 -> r.fav
+            else -> true
         }
     }.filter { r ->
         query.isBlank() || r.contact.contains(query, true) ||
@@ -88,8 +86,16 @@ fun HomeScreen(nav: (Screen) -> Unit) {
             title = "Call Recorder",
             subtitle = "Recorded automatically, kept on this phone",
             leading = {
-                IconButton(onClick = { nav(Screen.SETTINGS) }) {
-                    AppIcon(Ico.GEAR, Color.White, 26.dp)
+                // The profile replaced the settings gear: photo and name, with Settings inside it.
+                val profileTick = AppState.profileTick
+                val avatar = remember(profileTick) { Profile.photo(ctx) }
+                IconButton(onClick = { nav(Screen.PROFILE) }) {
+                    ProfileAvatar(
+                        photo = avatar,
+                        size = 30.dp,
+                        onClick = { nav(Screen.PROFILE) },
+                        borderColor = Color.White.copy(alpha = 0.65f)
+                    )
                 }
             },
             trailing = {
@@ -116,9 +122,10 @@ fun HomeScreen(nav: (Screen) -> Unit) {
             }
         ) {
             Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                TabItem(Ico.IN_ARROW, "INCOMING", tab == 0, { tab = 0 }, Modifier.weight(1f))
-                TabItem(Ico.OUT_ARROW, "OUTGOING", tab == 1, { tab = 1 }, Modifier.weight(1f))
-                TabItem(Ico.STAR, "FAVOURITE", tab == 2, { tab = 2 }, Modifier.weight(1f))
+                TabItem(Ico.LIST, "ALL", tab == 0, { tab = 0 }, Modifier.weight(1f), Color.White)
+                TabItem(Ico.IN_ARROW, "INCOMING", tab == 1, { tab = 1 }, Modifier.weight(1f), Palette.CallIn)
+                TabItem(Ico.OUT_ARROW, "OUTGOING", tab == 2, { tab = 2 }, Modifier.weight(1f), Palette.CallOut)
+                TabItem(Ico.STAR, "FAVOURITE", tab == 3, { tab = 3 }, Modifier.weight(1f), Color.White)
             }
         }
 
@@ -163,9 +170,10 @@ fun HomeScreen(nav: (Screen) -> Unit) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val msg = when {
                         query.isNotBlank() -> "Nothing found"
-                        tab == 0 -> "No incoming calls recorded yet"
-                        tab == 1 -> "No outgoing calls recorded yet"
-                        else -> "No favourites yet. Tap the star on a recording."
+                        tab == 1 -> "No incoming calls recorded yet"
+                        tab == 2 -> "No outgoing calls recorded yet"
+                        tab == 3 -> "No favourites yet. Tap the star on a recording."
+                        else -> "No calls recorded yet"
                     }
                     Text(msg, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -193,7 +201,17 @@ fun HomeScreen(nav: (Screen) -> Unit) {
                             onFavourite = {
                                 store.setFavorite(rec.id, !rec.fav)
                                 AppState.recordingsTick++
-                            }
+                            },
+                            onPlay = {
+                                if (Player.playingId == rec.id) {
+                                    if (Player.isPlaying) Player.pause() else Player.resume()
+                                } else {
+                                    // Open the music-player screen on the call that was tapped.
+                                    Player.playQueue(shown, shown.indexOf(rec), store)
+                                    nav(Screen.PLAYER)
+                                }
+                            },
+                            onOpenPlayer = { nav(Screen.PLAYER) }
                         )
                     }
                 }
@@ -265,14 +283,29 @@ fun HomeScreen(nav: (Screen) -> Unit) {
 }
 
 @Composable
-private fun TabItem(icon: Ico, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun TabItem(
+    icon: Ico,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    iconColor: Color
+) {
     val alpha = if (selected) 1f else 0.65f
     Column(
         modifier = modifier.clickable { onClick() }.padding(top = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        AppIcon(icon, Color.White.copy(alpha = alpha), 24.dp)
-        Text(label, color = Color.White.copy(alpha = alpha), fontSize = 13.sp, letterSpacing = 1.sp)
+        AppIcon(icon, iconColor.copy(alpha = alpha), 22.dp)
+        Text(
+            label,
+            color = Color.White.copy(alpha = alpha),
+            fontSize = 11.sp,
+            letterSpacing = 0.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
+            softWrap = false
+        )
         Spacer(Modifier.height(8.dp))
         Box(
             Modifier
@@ -393,7 +426,9 @@ private fun RecordingRow(
     onStartSelecting: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
-    onFavourite: () -> Unit
+    onFavourite: () -> Unit,
+    onPlay: () -> Unit,
+    onOpenPlayer: () -> Unit
 ) {
     val ctx = LocalContext.current
     val scheme = MaterialTheme.colorScheme
@@ -467,11 +502,11 @@ private fun RecordingRow(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (selecting && selected) {
-                            AppIcon(Ico.CHECK, scheme.primary, 13.dp)
-                        } else {
-                            AppIcon(if (outgoing) Ico.OUT_ARROW else Ico.IN_ARROW, scheme.primary, 11.dp)
-                        }
+                        AppIcon(
+                            if (outgoing) Ico.OUT_ARROW else Ico.IN_ARROW,
+                            if (outgoing) Palette.CallOut else Palette.CallIn,
+                            11.dp
+                        )
                     }
                 }
 
@@ -528,21 +563,38 @@ private fun RecordingRow(
                     }
                 }
 
-                // Play / pause, as a button, not a word.
+                // Play / pause, as a button, not a word. While bulk selecting this same spot is the
+                // row's tick: a filled circle with a check mark once the call is picked.
                 Box(
                     modifier = Modifier
                         .size(42.dp)
-                        .background(scheme.primary.copy(alpha = 0.14f), CircleShape)
+                        .background(
+                            when {
+                                selecting && selected -> scheme.primary
+                                selecting -> Color.Transparent
+                                else -> scheme.primary.copy(alpha = 0.14f)
+                            },
+                            CircleShape
+                        )
+                        .border(
+                            width = if (selecting && !selected) 1.5.dp else 0.dp,
+                            color = if (selecting) scheme.outline.copy(alpha = 0.5f) else Color.Transparent,
+                            shape = CircleShape
+                        )
                         .clickable {
-                            if (selecting) onToggleSelect() else Player.toggle(rec.id, file)
+                            if (selecting) onToggleSelect() else onPlay()
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    AppIcon(
-                        if (active && Player.isPlaying) Ico.PAUSE else Ico.PLAY,
-                        scheme.primary,
-                        20.dp
-                    )
+                    when {
+                        selecting && selected -> AppIcon(Ico.CHECK, scheme.onPrimary, 22.dp)
+                        selecting -> Unit
+                        else -> AppIcon(
+                            if (active && Player.isPlaying) Ico.PAUSE else Ico.PLAY,
+                            scheme.primary,
+                            20.dp
+                        )
+                    }
                 }
 
                 // Everything else lives behind the three dots.
@@ -551,11 +603,20 @@ private fun RecordingRow(
                         AppIcon(Ico.MORE, scheme.onSurfaceVariant, 20.dp)
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (active) {
+                            DropdownMenuItem(
+                                text = { Text("Open player") },
+                                onClick = {
+                                    menuOpen = false
+                                    onOpenPlayer()
+                                }
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(if (active && Player.isPlaying) "Pause" else "Play") },
                             onClick = {
                                 menuOpen = false
-                                Player.toggle(rec.id, file)
+                                onPlay()
                             }
                         )
                         DropdownMenuItem(
@@ -597,27 +658,7 @@ private fun RecordingRow(
                 }
             }
 
-            if (active) {
-                LaunchedEffect(Player.isPlaying) {
-                    while (Player.isPlaying) {
-                        Player.refresh()
-                        delay(250)
-                    }
-                }
-                val maxMs = if (Player.durMs > 0) Player.durMs.toFloat() else 1f
-                Slider(
-                    value = Player.posMs.toFloat().coerceIn(0f, maxMs),
-                    onValueChange = { Player.seekTo(it.toInt()) },
-                    valueRange = 0f..maxMs,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
-                Text(
-                    Fmt.dur(Player.posMs.toLong()) + " / " + Fmt.dur(Player.durMs.toLong()),
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
-            } else if (details) {
+            if (details) {
                 Text(
                     rec.strategy + " - " + rec.source + " - " + Fmt.size(rec.sizeBytes),
                     color = scheme.onSurfaceVariant,

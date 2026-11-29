@@ -34,6 +34,8 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
     var outgoing by remember { mutableStateOf(prefs.recordOutgoing) }
     var who by remember { mutableStateOf(prefs.whoMode) }
     var theme by remember { mutableStateOf(prefs.theme) }
+    var accent by remember { mutableStateOf(prefs.accent) }
+    var icon by remember { mutableStateOf(prefs.iconVariant) }
     var lockOn by remember { mutableStateOf(prefs.lockEnabled) }
     var strategy by remember { mutableStateOf(prefs.strategy) }
     var speaker by remember { mutableStateOf(prefs.speakerAuto) }
@@ -152,6 +154,51 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                 RadioRow("Follow phone", "Use the phone's dark or light mode", theme == "system") {
                     theme = "system"; prefs.theme = "system"; AppState.themeMode = "system"
                 }
+                RowDivider()
+                CardLabel("Colour")
+                ColourSwatches(
+                    items = Accents.all.map { it.id to it.headerStart },
+                    selectedId = accent,
+                    onPick = { id ->
+                        accent = id
+                        prefs.accent = id
+                        AppState.accentMode = id
+                    }
+                )
+            }
+            Text(
+                "The colour changes the header, buttons, tabs and highlights on every screen.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 6.dp)
+            )
+
+            SectionTitle("App icon")
+            SettingsCard {
+                CardLabel("Icon colour")
+                ColourSwatches(
+                    items = IconSwitch.variants.map { it.first to IconSwitch.swatch(it.first) },
+                    selectedId = icon,
+                    onPick = { id ->
+                        if (id != icon) {
+                            icon = id
+                            IconSwitch.apply(ctx, id)
+                            Toast.makeText(
+                                ctx,
+                                "Icon changed to " + IconSwitch.label(id).lowercase() +
+                                    ". If the app closes, open it again.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                )
+                Text(
+                    "Same icon, another colour. The launcher can take a few seconds to show it, and " +
+                        "some launchers keep the old one until the phone is restarted.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+                )
             }
 
             SectionTitle("App lock")

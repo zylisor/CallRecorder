@@ -14,11 +14,15 @@ object AppState {
     var recordingsTick by mutableIntStateOf(0)
     var resumeTick by mutableIntStateOf(0)
     var themeMode by mutableStateOf("dark")
+    /** Accent colour id from [Accents], set from the saved setting when the app starts. */
+    var accentMode by mutableStateOf("pink")
     var locked by mutableStateOf(false)
     var shizukuTick by mutableIntStateOf(0)
     var shizukuTest by mutableStateOf("")
     var adbTick by mutableIntStateOf(0)
     var adbStatus by mutableStateOf("")
+    /** Bumped when the profile photo or name changes, so the screens redraw. */
+    var profileTick by mutableIntStateOf(0)
     /** True once the PIN was entered in this process, so rotating the screen does not lock again. */
     var unlocked by mutableStateOf(false)
 }
