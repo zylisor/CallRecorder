@@ -18,7 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 
-enum class Screen { HOME, PLAYER, PROFILE, SETTINGS, SETUP, DIAG, HELP, LIST_SELECTED, LIST_IGNORED, ADB }
+enum class Screen { HOME, PROFILE, SETTINGS, SETUP, DIAG, HELP, LIST_SELECTED, LIST_IGNORED, ADB }
 
 class MainActivity : ComponentActivity() {
     private var stoppedAt = 0L
@@ -108,7 +108,6 @@ fun AppRoot() {
 
     when (current) {
         Screen.HOME -> HomeScreen(nav = push)
-        Screen.PLAYER -> PlayerScreen(onBack = pop)
         Screen.PROFILE -> ProfileScreen(nav = push, onBack = pop)
         Screen.SETTINGS -> SettingsScreen(nav = push, onBack = pop)
         Screen.SETUP -> SetupScreen(onBack = pop, onOpenAdb = { push(Screen.ADB) })

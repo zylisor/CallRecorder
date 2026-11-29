@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,14 +43,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(nav: (Screen) -> Unit) {
@@ -121,6 +125,7 @@ fun HomeScreen(nav: (Screen) -> Unit) {
                 }
             }
         ) {
+            MiniPlayerStrip()
             Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 TabItem(Ico.LIST, "ALL", tab == 0, { tab = 0 }, Modifier.weight(1f), Color.White)
                 TabItem(Ico.IN_ARROW, "INCOMING", tab == 1, { tab = 1 }, Modifier.weight(1f), Palette.CallIn)
@@ -206,12 +211,10 @@ fun HomeScreen(nav: (Screen) -> Unit) {
                                 if (Player.playingId == rec.id) {
                                     if (Player.isPlaying) Player.pause() else Player.resume()
                                 } else {
-                                    // Open the music-player screen on the call that was tapped.
+                                    // Play it in the small player at the top of this screen.
                                     Player.playQueue(shown, shown.indexOf(rec), store)
-                                    nav(Screen.PLAYER)
                                 }
-                            },
-                            onOpenPlayer = { nav(Screen.PLAYER) }
+                            }
                         )
                     }
                 }
@@ -313,6 +316,88 @@ private fun TabItem(
                 .height(3.dp)
                 .background(if (selected) Color.White else Color.Transparent)
         )
+    }
+}
+
+/**
+ * The player, small and pinned in the header just above the ALL / INCOMING / OUTGOING / FAVOURITE
+ * tabs. It plays the call without opening another screen and takes only one thin line of space.
+ */
+@Composable
+private fun MiniPlayerStrip() {
+    val rec = Player.current ?: return
+
+    // Move the progress line along while the call plays; barely tick while it is paused.
+    LaunchedEffect(Player.playingId) {
+        while (Player.playingId != null) {
+            Player.refresh()
+            delay(if (Player.isPlaying) 300L else 900L)
+        }
+    }
+
+    val who = when {
+        rec.name.isNotBlank() -> rec.name
+        rec.contact.isNotBlank() -> rec.contact
+        rec.number.isNotBlank() -> rec.number
+        else -> "Unknown caller"
+    }
+    val initial = who.trim().firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?"
+    val total = if (Player.durMs > 0) Player.durMs else rec.durationMs.toInt()
+    val progress = if (total > 0) (Player.posMs.toFloat() / total).coerceIn(0f, 1f) else 0f
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.16f))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 2.dp, top = 3.dp, bottom = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(30.dp).background(Color.White.copy(alpha = 0.30f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(initial, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.width(9.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    who,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    Fmt.dur(Player.posMs.toLong()) + " / " + Fmt.dur(total.toLong()),
+                    color = Color.White.copy(alpha = 0.80f),
+                    fontSize = 11.sp,
+                    maxLines = 1
+                )
+            }
+            MiniPlayerButton(Ico.PREV, Player.hasPrev, 16.dp) { Player.prev() }
+            MiniPlayerButton(if (Player.isPlaying) Ico.PAUSE else Ico.PLAY, true, 18.dp) {
+                if (Player.isPlaying) Player.pause() else Player.resume()
+            }
+            MiniPlayerButton(Ico.NEXT, Player.hasNext, 16.dp) { Player.next() }
+        }
+        Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.28f))) {
+            Box(Modifier.fillMaxWidth(progress).height(2.dp).background(Color.White))
+        }
+    }
+}
+
+@Composable
+private fun MiniPlayerButton(icon: Ico, enabled: Boolean, iconSize: Dp, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(32.dp).clickable(enabled = enabled) { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        AppIcon(icon, Color.White.copy(alpha = if (enabled) 1f else 0.40f), iconSize)
     }
 }
 
@@ -427,8 +512,7 @@ private fun RecordingRow(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onFavourite: () -> Unit,
-    onPlay: () -> Unit,
-    onOpenPlayer: () -> Unit
+    onPlay: () -> Unit
 ) {
     val ctx = LocalContext.current
     val scheme = MaterialTheme.colorScheme
@@ -470,6 +554,28 @@ private fun RecordingRow(
                     },
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Bulk-select tick: small, and on the left so the card stays readable.
+                if (selecting) {
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .background(
+                                if (selected) scheme.primary else Color.Transparent,
+                                CircleShape
+                            )
+                            .border(
+                                width = 1.5.dp,
+                                color = if (selected) scheme.primary else scheme.outline.copy(alpha = 0.6f),
+                                shape = CircleShape
+                            )
+                            .clickable { onToggleSelect() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (selected) AppIcon(Ico.CHECK, scheme.onPrimary, 13.dp)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
+
                 // Profile: initials in a gradient circle, with the call direction on it.
                 Box {
                     Box(
@@ -563,33 +669,17 @@ private fun RecordingRow(
                     }
                 }
 
-                // Play / pause, as a button, not a word. While bulk selecting this same spot is the
-                // row's tick: a filled circle with a check mark once the call is picked.
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .background(
-                            when {
-                                selecting && selected -> scheme.primary
-                                selecting -> Color.Transparent
-                                else -> scheme.primary.copy(alpha = 0.14f)
-                            },
-                            CircleShape
-                        )
-                        .border(
-                            width = if (selecting && !selected) 1.5.dp else 0.dp,
-                            color = if (selecting) scheme.outline.copy(alpha = 0.5f) else Color.Transparent,
-                            shape = CircleShape
-                        )
-                        .clickable {
-                            if (selecting) onToggleSelect() else onPlay()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    when {
-                        selecting && selected -> AppIcon(Ico.CHECK, scheme.onPrimary, 22.dp)
-                        selecting -> Unit
-                        else -> AppIcon(
+                // Play / pause, as a button, not a word. While bulk selecting it steps aside for
+                // the small tick on the left.
+                if (!selecting) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .background(scheme.primary.copy(alpha = 0.14f), CircleShape)
+                            .clickable { onPlay() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AppIcon(
                             if (active && Player.isPlaying) Ico.PAUSE else Ico.PLAY,
                             scheme.primary,
                             20.dp
@@ -603,15 +693,6 @@ private fun RecordingRow(
                         AppIcon(Ico.MORE, scheme.onSurfaceVariant, 20.dp)
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        if (active) {
-                            DropdownMenuItem(
-                                text = { Text("Open player") },
-                                onClick = {
-                                    menuOpen = false
-                                    onOpenPlayer()
-                                }
-                            )
-                        }
                         DropdownMenuItem(
                             text = { Text(if (active && Player.isPlaying) "Pause" else "Play") },
                             onClick = {

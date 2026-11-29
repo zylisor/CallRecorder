@@ -143,15 +143,16 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
 
             SectionTitle("Appearance")
             SettingsCard {
-                RadioRow("Dark pink", "Dark background with pink colours", theme == "dark") {
+                CardLabel("Dark mode")
+                RadioRow("On", "Dark background with light text", theme == "dark") {
                     theme = "dark"; prefs.theme = "dark"; AppState.themeMode = "dark"
                 }
                 RowDivider()
-                RadioRow("White", "Light background with pink colours", theme == "light") {
+                RadioRow("Off", "White background with dark text", theme == "light") {
                     theme = "light"; prefs.theme = "light"; AppState.themeMode = "light"
                 }
                 RowDivider()
-                RadioRow("Follow phone", "Use the phone's dark or light mode", theme == "system") {
+                RadioRow("Follow phone", "Use the phone's own dark or light mode", theme == "system") {
                     theme = "system"; prefs.theme = "system"; AppState.themeMode = "system"
                 }
                 RowDivider()

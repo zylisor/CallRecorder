@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.8
+- Appearance now has a "Dark mode" choice: On (the default), Off for the white look, or Follow phone to
+  use the phone's own dark or light setting. The colour dots under it still pick the accent colour, and
+  the background changes as soon as one is tapped.
+- The call list has a small player under the header, above the All / Incoming / Outgoing / Favourite
+  tabs: the person's initial, their name and the length, previous / play / next, and a thin progress
+  line. Playing a recording no longer opens a separate screen; tapping a call plays it there, and the
+  rest of the list keeps playing one after another.
+- Bulk select: the tick is now a small circle at the left of every row - an empty ring, filled with a
+  check mark once the call is picked - instead of the large button on the right.
+
 ## 1.4.7
 - Call direction is colour-coded: the Incoming tab and every incoming call show a green arrow, the
   Outgoing tab and every outgoing call a red one.
