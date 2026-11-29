@@ -90,10 +90,20 @@ fun HomeScreen(nav: (Screen) -> Unit) {
     val pickedRecs = shown.filter { it.id in picked }
     val pickedFiles = pickedRecs.map { store.fileFor(it.id) }.filter { it.exists() }
 
+    // While a call is being recorded the header says so in its subtitle line: still one line in the
+    // same place, so nothing is pushed down and no card comes back above the list.
+    val liveWith = AppState.liveWith
+    val subtitle = when {
+        !AppState.recording -> "Recorded automatically, kept on this phone"
+        liveWith.isBlank() -> "Recording"
+        else -> "Recording - " + liveWith
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         GradientHeader(
             title = "Call Recorder",
-            subtitle = "Recorded automatically, kept on this phone",
+            subtitle = subtitle,
+            subtitleColor = if (AppState.recording) Color.White else null,
             leading = {
                 // The profile replaced the settings gear: photo and name, with Settings inside it.
                 // Under it is the small ready dot, which asks for the set up while it is red.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.10
+- While a call is being recorded the header says so: the line under "Call Recorder" turns into
+  "Recording - name" (or just "Recording" until the name is known) in solid white, and it goes back
+  to the usual line when the call ends. It is the one line that was already there, so nothing is
+  pushed down and no card came back above the list.
+
 ## 1.4.9
 - The "Ready - waiting for calls" card is gone from the call list. A small dot now sits under the
   profile picture in the header: green while the recorder is ready for calls, red while the set up is

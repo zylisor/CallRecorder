@@ -40,6 +40,7 @@ fun GradientHeader(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     subtitle: String? = null,
+    subtitleColor: Color? = null,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
     Column(
@@ -73,7 +74,7 @@ fun GradientHeader(
                 if (subtitle != null) {
                     Text(
                         subtitle,
-                        color = Color.White.copy(alpha = 0.82f),
+                        color = subtitleColor ?: Color.White.copy(alpha = 0.82f),
                         fontSize = 12.sp
                     )
                 }
