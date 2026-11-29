@@ -70,6 +70,11 @@ fun HomeScreen(nav: (Screen) -> Unit) {
     var askDeleteMany by remember { mutableStateOf(false) }
     val resume = AppState.resumeTick
     val micOk = remember(resume) { Perm.has(ctx, Manifest.permission.RECORD_AUDIO) }
+    val setupDone = remember(resume) { Prefs(ctx).setupDone }
+    // Green only when the set up is finished and the recorder is running; a red dot means the set up
+    // still has to be finished in Settings.
+    val ready = setupDone && micOk && AppState.monitoring
+    var showSetupAsk by remember { mutableStateOf(false) }
 
     val shown = recs.filter { r ->
         when (tab) {
@@ -91,15 +96,19 @@ fun HomeScreen(nav: (Screen) -> Unit) {
             subtitle = "Recorded automatically, kept on this phone",
             leading = {
                 // The profile replaced the settings gear: photo and name, with Settings inside it.
+                // Under it is the small ready dot, which asks for the set up while it is red.
                 val profileTick = AppState.profileTick
                 val avatar = remember(profileTick) { Profile.photo(ctx) }
-                IconButton(onClick = { nav(Screen.PROFILE) }) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     ProfileAvatar(
                         photo = avatar,
                         size = 30.dp,
                         onClick = { nav(Screen.PROFILE) },
                         borderColor = Color.White.copy(alpha = 0.65f)
                     )
+                    ReadyDot(ready = ready) {
+                        if (ready) nav(Screen.SETTINGS) else showSetupAsk = true
+                    }
                 }
             },
             trailing = {
@@ -149,17 +158,6 @@ fun HomeScreen(nav: (Screen) -> Unit) {
                     },
                     onShare = { Intents.shareFiles(ctx, pickedFiles, "audio/mp4") },
                     onDelete = { askDeleteMany = true }
-                )
-            } else {
-                StatusStrip(
-                    micOk = micOk,
-                    onSetup = { nav(Screen.SETUP) },
-                    onTurnOn = {
-                        Prefs(ctx).monitoringWanted = true
-                        if (!Svc.start(ctx)) {
-                            Toast.makeText(ctx, "Could not start. Open Settings > Setup guide.", Toast.LENGTH_LONG).show()
-                        }
-                    }
                 )
             }
             if (searchOpen) {
@@ -281,6 +279,29 @@ fun HomeScreen(nav: (Screen) -> Unit) {
                 }) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = { askDeleteMany = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showSetupAsk) {
+        AlertDialog(
+            onDismissRequest = { showSetupAsk = false },
+            title = { Text("Set up Call Recorder") },
+            text = {
+                Text(
+                    "The set up is not finished, so calls are not being recorded yet. Open the settings " +
+                        "and finish the steps: the permissions, the accessibility service and the phone's " +
+                        "battery setting."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showSetupAsk = false
+                    nav(Screen.SETTINGS)
+                }) { Text("Open settings") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSetupAsk = false }) { Text("Later") }
+            }
         )
     }
 }
@@ -439,55 +460,27 @@ private fun SelectionBar(
     }
 }
 
+/**
+ * The small dot under the profile picture: green while the recorder is ready for calls, red while the
+ * set up is not finished. Tapping it opens Settings, or asks for the set up first.
+ */
 @Composable
-private fun StatusStrip(micOk: Boolean, onSetup: () -> Unit, onTurnOn: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val text: String
-    val color: Color
-    if (AppState.recording) {
-        text = "Recording: " + (if (AppState.liveWith.isEmpty()) "call" else AppState.liveWith)
-        color = scheme.error
-    } else if (!micOk) {
-        text = "Permissions needed"
-        color = scheme.error
-    } else if (AppState.monitoring) {
-        text = "Ready - waiting for calls"
-        color = scheme.tertiary
-    } else {
-        text = "Recorder is off"
-        color = scheme.error
-    }
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = scheme.surface),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.35f))
+private fun ReadyDot(ready: Boolean, onTap: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(24.dp)
+            .clickable(
+                onClickLabel = if (ready) "Open settings" else "Set up Call Recorder",
+                onClick = onTap
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier.size(16.dp).background(color.copy(alpha = 0.18f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(Modifier.size(8.dp).background(color, CircleShape))
-            }
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text,
-                color = scheme.onSurface,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f)
-            )
-            if (!AppState.recording) {
-                if (!micOk) {
-                    TextButton(onClick = onSetup) { Text("Open setup") }
-                } else if (!AppState.monitoring) {
-                    TextButton(onClick = onTurnOn) { Text("Turn on") }
-                }
-            }
-        }
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .background(if (ready) Palette.CallIn else Palette.CallOut, CircleShape)
+                .border(1.dp, Color.White.copy(alpha = 0.75f), CircleShape)
+        )
     }
 }
 

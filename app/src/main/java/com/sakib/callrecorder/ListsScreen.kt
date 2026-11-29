@@ -147,8 +147,9 @@ fun HelpScreen(onBack: () -> Unit) {
             val c = MaterialTheme.colorScheme.onBackground
             Text("1. Finish the Setup guide once (Settings > Setup guide).", color = c)
             Spacer(Modifier.height(8.dp))
-            Text("2. Keep the green 'Ready - waiting for calls' line on the home screen. " +
-                "After a phone restart, open this app once.", color = c)
+            Text("2. The small dot under your profile picture stays green while the app is ready. " +
+                "Tap it while it is red to finish the set up. After a phone restart, open this app once.",
+                color = c)
             Spacer(Modifier.height(8.dp))
             Text("3. Make or take a call. A notification shows 'Recording: name' while it records.", color = c)
             Spacer(Modifier.height(8.dp))

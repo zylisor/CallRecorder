@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.9
+- The "Ready - waiting for calls" card is gone from the call list. A small dot now sits under the
+  profile picture in the header: green while the recorder is ready for calls, red while the set up is
+  not finished. Tapping the red dot asks you to finish the set up and then opens Settings; the green
+  dot opens Settings as well.
+- The How to use screen points at the dot instead of the old line.
+
 ## 1.4.8
 - Appearance now has a "Dark mode" choice: On (the default), Off for the white look, or Follow phone to
   use the phone's own dark or light setting. The colour dots under it still pick the accent colour, and
