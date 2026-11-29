@@ -124,8 +124,9 @@ object StorageFolder {
                 AppLog.d(app, "Folder: not available for the bulk copy")
                 return@Thread
             }
-            for (rec in RecordingStore(app).load()) {
-                val file = RecordingStore(app).fileFor(rec.id)
+            val store = RecordingStore(app)
+            for (rec in store.load()) {
+                val file = store.fileFor(rec.id)
                 if (!file.exists()) continue
                 if (root.findFile(file.name) != null) continue
                 if (export(app, file).isEmpty()) copied++ else failed++

@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.4.11 - a review of the whole app
+- Fixed: the version shown on My Profile and in the Diagnostics report was frozen at 1.4.7, because it
+  was a hand-written constant. It is now read from the installed APK, so it always matches the build.
+- Fixed: the app could freeze for a moment at the end of every call. Finishing a recording - stopping
+  the recorder, decoding the file to judge the sound, rewriting the index, and on method E waiting up
+  to 12 seconds for the adb helper - ran on the main thread. It now runs on a worker thread, and a
+  new call waits for it to finish instead of starting on top of it.
+- Fixed: after a call ended, looking up the contact name and rewriting the recordings index also ran
+  on the main thread while the app was open. Both stay on the worker thread now.
+- Fixed: the player could show a pause button while nothing played, when the file had reached its end
+  and play was tapped. It now restarts from the beginning, only claims to be playing when it really
+  is, resets itself when a recording cannot be read, and keeps the position at the full length after
+  the last call in the list finishes.
+- Fixed: the recorder kept the file names of every earlier call for as long as the service ran.
+- Fixed: Setup step 9 showed a debug counter ("Connecting... (#37)").
+- Faster: a picked profile photo is decoded and shrunk off the main thread, and the bulk "copy the
+  existing recordings" pass reuses one index instead of building it twice per file.
+
 ## 1.4.10
 - While a call is being recorded the header says so: the line under "Call Recorder" turns into
   "Recording - name" (or just "Recording" until the name is known) in solid white, and it goes back

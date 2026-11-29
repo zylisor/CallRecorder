@@ -80,14 +80,15 @@ object PostCall {
             val sizeNow = if (file.exists()) file.length() else rec.sizeBytes
             val lvl = level
 
-            Handler(Looper.getMainLooper()).post {
-                if (drop) {
-                    store.delete(rec.id)
-                    AppLog.d(app, "Outgoing call was not answered, recording removed: " + rec.id)
-                    prefs.lastReport = prefs.lastReport + "After the call: nobody answered (call log: 0 s), recording removed.\n"
-                } else {
-                    if (extra.isNotEmpty()) prefs.lastReport = prefs.lastReport + "After the call: " + extra
-                    store.update(rec.id) { old ->
+            // The index, the contact lookup and the copy in the chosen folder are all handled here,
+            // on this worker: a content query plus a JSON write has no place on the main thread.
+            if (drop) {
+                store.delete(rec.id)
+                AppLog.d(app, "Outgoing call was not answered, recording removed: " + rec.id)
+                prefs.lastReport = prefs.lastReport + "After the call: nobody answered (call log: 0 s), recording removed.\n"
+            } else {
+                if (extra.isNotEmpty()) prefs.lastReport = prefs.lastReport + "After the call: " + extra
+                store.update(rec.id) { old ->
                         val newNumber = if (old.number.isEmpty()) row.number else old.number
                         var newName = old.contact
                         if (newName.isEmpty()) {
@@ -107,12 +108,11 @@ object PostCall {
                             notes = old.notes + extra
                         )
                     }
-                    // The file changed (ringing cut off): refresh the copy in the chosen folder.
-                    if (extra.isNotEmpty() && file.exists()) StorageFolder.exportInBackground(app, file)
-                    AppLog.d(app, "Call log applied to " + rec.id + " " + extra.trim())
-                }
-                AppState.recordingsTick++
+                // The file changed (ringing cut off): refresh the copy in the chosen folder.
+                if (extra.isNotEmpty() && file.exists()) StorageFolder.exportInBackground(app, file)
+                AppLog.d(app, "Call log applied to " + rec.id + " " + extra.trim())
             }
+            Handler(Looper.getMainLooper()).post { AppState.recordingsTick++ }
         }.start()
     }
 }

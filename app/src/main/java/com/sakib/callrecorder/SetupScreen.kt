@@ -135,14 +135,14 @@ fun SetupScreen(onBack: () -> Unit, onOpenAdb: () -> Unit = {}) {
                 "Open the Recents screen, touch and hold the Call Recorder card (or tap the small menu on it) and " +
                     "choose the lock icon. This is done by hand. The app cannot do it for you.") {}
 
-            val shTick = AppState.shizukuTick
+            @Suppress("UNUSED_VARIABLE") val shTick = AppState.shizukuTick
             val shInstalled = ShizukuHub.isInstalled(ctx)
             val shRunning = ShizukuHub.isRunning()
             val shPermission = ShizukuHub.hasPermission()
             val shReady = ShizukuHub.isReady()
             Step("9. Both voices with Shizuku (optional, advanced)",
                 if (shReady) "Ready"
-                else if (shPermission) "Connecting... (#" + shTick + ")"
+                else if (shPermission) "Connecting..."
                 else if (shRunning) "Shizuku is running, this app needs permission"
                 else if (shInstalled) "Shizuku is installed but not running"
                 else "Shizuku is not installed",

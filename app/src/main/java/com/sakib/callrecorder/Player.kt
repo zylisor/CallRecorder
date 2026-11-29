@@ -62,9 +62,17 @@ object Player {
             m.setDataSource(file.absolutePath)
             m.setOnCompletionListener {
                 isPlaying = false
-                posMs = 0
+                // Leave the position at the end: the strip then shows the whole length instead of
+                // jumping back to 00:00 while nothing is playing.
+                posMs = if (durMs > 0) durMs else 0
                 // Carry on with the next call in the list; stop on the last one.
-                if (hasNext) playAt(index + 1) else try { it.seekTo(0) } catch (e: Exception) { }
+                if (hasNext) playAt(index + 1)
+            }
+            // A broken file must not leave the app thinking it is playing.
+            m.setOnErrorListener { _, _, _ ->
+                isPlaying = false
+                posMs = 0
+                true
             }
             m.prepare()
             m.start()
@@ -84,13 +92,22 @@ object Player {
     }
 
     fun resume() {
-        try { mp?.start() } catch (e: Exception) { }
-        isPlaying = true
+        val m = mp ?: return
+        try {
+            // At the end of the file, play it again from the start.
+            if (durMs > 0 && posMs >= durMs) m.seekTo(0)
+            m.start()
+            isPlaying = true
+        } catch (e: Exception) {
+            // start() throws when the player is not ready: do not claim that it is playing.
+            isPlaying = false
+        }
     }
 
     fun seekTo(ms: Int) {
-        try { mp?.seekTo(ms) } catch (e: Exception) { }
-        posMs = ms
+        val to = if (durMs > 0) ms.coerceIn(0, durMs) else ms.coerceAtLeast(0)
+        try { mp?.seekTo(to) } catch (e: Exception) { }
+        posMs = to
     }
 
     fun refresh() {

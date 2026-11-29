@@ -668,6 +668,9 @@ class CallRecorderEngine(private val ctx: Context) {
             return null
         }
         for ((af, _) in all) if (af != bestFile) af.delete()
+        // The per-attempt list is only needed while the call runs; keeping it would hold the file
+        // names of every earlier call for the life of the service.
+        attempts.clear()
 
         val f = bestFile
         val c = bestCand

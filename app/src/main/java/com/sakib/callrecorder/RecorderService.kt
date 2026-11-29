@@ -31,6 +31,9 @@ class RecorderService : Service() {
     private var logMark = 0L
     private val handler = Handler(Looper.getMainLooper())
 
+    /** True while the previous call is still being finished off on a worker thread. */
+    @Volatile private var stopping = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -160,6 +163,14 @@ class RecorderService : Service() {
     }
 
     private fun startRec() {
+        if (stopping) {
+            // The previous call is still being saved; look again in a moment instead of starting a
+            // new recording on top of state that is being written.
+            handler.postDelayed({
+                if (lastState == TelephonyManager.CALL_STATE_OFFHOOK) startRec()
+            }, 500)
+            return
+        }
         val prefs = Prefs(this)
         if (!prefs.autoRecord) {
             AppLog.d(this, "Auto-record is off, not recording")
@@ -215,14 +226,30 @@ class RecorderService : Service() {
         }
     }
 
+    /**
+     * Finishing a recording is slow by nature: the shell helper writes its last bytes, the file is
+     * decoded to judge the sound and the index is rewritten. The in-app ADB path can wait up to 12 s
+     * for its helper, which used to block the main thread and could freeze the whole app at the end
+     * of a call, so the stop now runs on a worker and [startRec] waits for it.
+     */
     private fun stopRec() {
-        val rec = engine.stop()
-        if (rec != null) PostCall.schedule(applicationContext, rec, logMark)
-        val days = Prefs(this).autoDeleteDays
-        if (days > 0) {
-            RecordingStore(this).purgeOld(days)
-            AppState.recordingsTick++
-        }
+        val mark = logMark
+        stopping = true
+        Thread {
+            try {
+                val rec = engine.stop()
+                if (rec != null) PostCall.schedule(applicationContext, rec, mark)
+                val days = Prefs(this).autoDeleteDays
+                if (days > 0) {
+                    RecordingStore(this).purgeOld(days)
+                    handler.post { AppState.recordingsTick++ }
+                }
+            } catch (t: Throwable) {
+                AppLog.d(this, "Stopping the recording failed: " + t.javaClass.simpleName + " " + t.message)
+            } finally {
+                stopping = false
+            }
+        }.also { it.isDaemon = true }.start()
     }
 
     override fun onDestroy() {

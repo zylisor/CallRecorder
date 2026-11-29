@@ -39,7 +39,7 @@ fun yn(b: Boolean): String = if (b) "yes" else "no"
 fun buildReport(ctx: Context): String {
     val p = Prefs(ctx)
     val sb = StringBuilder()
-    sb.append("CALL RECORDER DIAGNOSTIC (v").append(APP_VERSION).append(")\n")
+    sb.append("CALL RECORDER DIAGNOSTIC (v").append(AppInfo.version(ctx)).append(")\n")
     sb.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
         .append(" | Android ").append(Build.VERSION.RELEASE)
         .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")

@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The profile that replaced the settings button on the home screen: your photo and name on top,
@@ -57,14 +61,19 @@ fun ProfileScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
     var editing by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
 
+    val scope = rememberCoroutineScope()
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
-            val ok = Profile.save(ctx, uri)
-            Toast.makeText(
-                ctx,
-                if (ok) "Photo saved" else "This picture could not be read. Try another one.",
-                Toast.LENGTH_SHORT
-            ).show()
+            // Decoding and shrinking a phone photo takes a moment, so it runs off the main thread.
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { Profile.save(ctx, uri) }
+                AppState.profileTick++
+                Toast.makeText(
+                    ctx,
+                    if (ok) "Photo saved" else "This picture could not be read. Try another one.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 
@@ -141,7 +150,7 @@ fun ProfileScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
 
             Spacer(Modifier.height(26.dp))
             Text(
-                "CallRecorder " + APP_VERSION,
+                "CallRecorder " + AppInfo.version(ctx),
                 style = MaterialTheme.typography.bodySmall,
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

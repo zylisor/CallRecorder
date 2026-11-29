@@ -17,7 +17,17 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-const val APP_VERSION = "1.4.7"
+/**
+ * The version of the installed APK, read from the package manager instead of a hand-written
+ * constant, so a screen can never show an old number after an update.
+ */
+object AppInfo {
+    fun version(ctx: Context): String = try {
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
+    } catch (t: Throwable) {
+        "?"
+    }
+}
 
 object Perm {
     fun has(ctx: Context, permission: String): Boolean {

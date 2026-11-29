@@ -69,7 +69,7 @@ object Profile {
             file(app).outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 90, it) }
             if (scaled !== src) scaled.recycle()
             src.recycle()
-            AppState.profileTick++
+            // The caller bumps AppState.profileTick on the main thread: this may run on a worker.
             true
         } catch (t: Throwable) {
             AppLog.d(app, "Profile: could not save the photo: " + t.javaClass.simpleName + " " + t.message)
