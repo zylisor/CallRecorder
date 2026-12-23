@@ -57,5 +57,17 @@ class BootReceiver : BroadcastReceiver() {
         } else {
             Notifs.postOpenApp(context, "Tap to start call recording after restart.")
         }
+        // Bring the ADB connection row back to the notification center after a restart.
+        AdbNotif.refresh(context)
+    }
+}
+
+/** The Connect / Disconnect buttons of the ADB connection notification. Not exported. */
+class AdbActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            AdbNotif.ACTION_CONNECT -> AdbNotif.connectFromNotif(context)
+            AdbNotif.ACTION_DISCONNECT -> AdbNotif.disconnectFromNotif(context)
+        }
     }
 }

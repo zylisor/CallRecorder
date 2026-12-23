@@ -42,7 +42,7 @@ fun BothVoicesCard(onOpenAdb: () -> Unit) {
     val adbStatus = when {
         !adbOn -> "Off - method E is not used"
         AdbHub.isConnected() -> "On - connected to this phone's adb (method E)"
-        prefs.adbPort > 0 -> "Not connected - open the setup and tap Connect"
+        prefs.adbPort > 0 -> "Not connected - tap Connect in the ADB notification (or open the setup)"
         else -> "Not set up yet - open the setup"
     }
 
@@ -77,6 +77,7 @@ fun BothVoicesCard(onOpenAdb: () -> Unit) {
                 } else {
                     AdbHub.disconnect(ctx.applicationContext)
                 }
+                AdbNotif.refresh(ctx.applicationContext)
                 AppState.adbTick++
             }
             RowDivider()

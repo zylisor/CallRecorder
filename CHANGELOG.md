@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.1 - ADB connection in the notification center
+- New: while method E (in-app ADB, no Shizuku app) is on, the notification center now shows an
+  "ADB connection" notification. It says whether the app is linked to the phone's adb and has a
+  "Connect" button that uses the saved port, so you can connect from the notification without
+  opening the app. When connected it shows a "Disconnect" button instead.
+- If a connect attempt fails, the notification says why and the Connect button stays there to try
+  again. Tap the notification body to open the in-app ADB setup screen (for example to type the new
+  port after a phone restart).
+- The notification comes back after a phone restart. It is removed when method E is switched off.
+
 ## 1.5.0 - update check
 - New: the app now tells you when a newer version is on GitHub. When the app starts it looks for the
   latest release, and if there is a newer one a popup says so, with the release notes. Tap "Download"

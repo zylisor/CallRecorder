@@ -18,6 +18,7 @@ object Notifs {
      */
     const val CH_STATUS = "status_quiet"
     const val CH_ALERT = "alerts"
+    const val CH_ADB = "adb_link"
     const val ID_STATUS = 1
     const val ID_ALERT = 2
 
@@ -36,6 +37,13 @@ object Notifs {
         nm.createNotificationChannel(
             NotificationChannel(CH_ALERT, "Alerts", NotificationManager.IMPORTANCE_DEFAULT)
         )
+        // Quiet row in the shade with the Connect / Disconnect button for method E.
+        val adb = NotificationChannel(CH_ADB, "ADB connection", NotificationManager.IMPORTANCE_LOW)
+        adb.description = "Shows whether the app is linked to the phone's adb, with Connect and Disconnect buttons."
+        adb.setShowBadge(false)
+        adb.enableVibration(false)
+        adb.setSound(null, null)
+        nm.createNotificationChannel(adb)
         // Older versions used louder channels for the same notification. Remove them so the
         // Android notification settings do not show three entries for one thing.
         nm.deleteNotificationChannel("status")

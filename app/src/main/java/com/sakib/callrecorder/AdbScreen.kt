@@ -190,10 +190,10 @@ fun AdbScreen(onBack: () -> Unit) {
             SectionTitle("3. Connect")
             SettingsCard {
                 Text(
-                    "Enter the port shown next to 'IP address & Port'.",
+                    "Enter the port shown next to 'IP address & Port'. While method E is on, the " +
+                        "notification center also has an 'ADB connection' notification with a " +
+                        "Connect button, so you can connect there next time without opening the app.",
                     style = MaterialTheme.typography.bodySmall,
-                    fontSize = 11.sp,
-                    maxLines = 1,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)
                 )

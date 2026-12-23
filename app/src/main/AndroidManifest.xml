@@ -182,6 +182,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Connect / Disconnect buttons of the ADB connection notification. -->
+        <receiver
+            android:name=".AdbActionReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

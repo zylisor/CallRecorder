@@ -116,6 +116,7 @@ object AdbHub {
                 try { k.close() } catch (t: Throwable) { }
                 val msg = "connected, but the shell is not the adb user: " + out
                 AppLog.d(ctx, "ADB: " + msg)
+                AdbNotif.noteResult(ctx, msg)
                 return msg
             }
             kadb = k
@@ -130,11 +131,13 @@ object AdbHub {
             if (prep.isNotEmpty()) AppLog.d(ctx, "ADB: helper not ready yet: " + prep)
             AppState.adbStatus = "Connected as " + out
             AppState.adbTick++
+            AdbNotif.noteResult(ctx, "")
             ""
         } catch (t: Throwable) {
             alive = false
             val msg = "connect failed: " + t.javaClass.simpleName + " " + (t.message ?: "")
             AppLog.d(ctx, "ADB: " + msg)
+            AdbNotif.noteResult(ctx, msg)
             msg
         }
     }
@@ -161,7 +164,10 @@ object AdbHub {
         try { kadb?.close() } catch (t: Throwable) { }
         kadb = null
         connectedPort = 0
-        if (ctx != null) AppLog.d(ctx, "ADB: disconnected")
+        if (ctx != null) {
+            AppLog.d(ctx, "ADB: disconnected")
+            AdbNotif.onDisconnect(ctx)
+        }
     }
 
     /** Live check: talks to adbd. Used before starting a recording, never from a screen. */
@@ -179,6 +185,9 @@ object AdbHub {
 
     /** Cheap check for the screens: no socket, so it is safe to call while drawing. */
     fun isConnected(): Boolean = kadb != null && alive
+
+    /** Port of the current adb connection (0 when not connected). */
+    fun connectedPort(): Int = connectedPort
 
     // ------------------------------------------------------------------ helper on the phone
 

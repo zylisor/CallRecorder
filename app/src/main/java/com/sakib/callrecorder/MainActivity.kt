@@ -1,6 +1,7 @@
 package com.sakib.callrecorder
 
 import android.Manifest
+import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
@@ -27,11 +28,16 @@ import kotlinx.coroutines.withContext
 enum class Screen { HOME, PROFILE, SETTINGS, SETUP, DIAG, HELP, LIST_SELECTED, LIST_IGNORED, ADB }
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_OPEN_ADB = "open_adb"
+    }
+
     private var stoppedAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        consumeAdbExtra(intent)
         Notifs.ensureChannels(this)
         val prefs = Prefs(this)
         AppState.themeMode = prefs.theme
@@ -75,11 +81,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeAdbExtra(intent)
+    }
+
+    /** True when the ADB notification opened the app: go straight to the ADB setup screen. */
+    private fun consumeAdbExtra(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_ADB, false) == true) {
+            AppState.openAdb = true
+            intent.removeExtra(EXTRA_OPEN_ADB)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         autoStartMonitoring()
         ShizukuHub.ensureBound()
         AdbHub.connectIfConfigured(this)
+        AdbNotif.refresh(this)
         AppState.resumeTick++
     }
 
@@ -111,6 +132,15 @@ fun AppRoot() {
     val pop: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
 
     BackHandler(enabled = stack.size > 1) { pop() }
+
+    // The ADB notification opened the app: show the in-app ADB setup screen once.
+    val openAdb = AppState.openAdb
+    LaunchedEffect(openAdb) {
+        if (openAdb) {
+            AppState.openAdb = false
+            if (stack.last() != Screen.ADB) stack.add(Screen.ADB)
+        }
+    }
 
     // Once per app start, ask GitHub whether a newer release is out. A failure is quiet: the
     // Settings row can be used to check by hand.
