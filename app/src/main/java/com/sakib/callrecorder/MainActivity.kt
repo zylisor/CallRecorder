@@ -13,10 +13,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 enum class Screen { HOME, PROFILE, SETTINGS, SETUP, DIAG, HELP, LIST_SELECTED, LIST_IGNORED, ADB }
 
@@ -106,6 +112,20 @@ fun AppRoot() {
 
     BackHandler(enabled = stack.size > 1) { pop() }
 
+    // Once per app start, ask GitHub whether a newer release is out. A failure is quiet: the
+    // Settings row can be used to check by hand.
+    var update by remember { mutableStateOf<UpdateInfo?>(null) }
+    LaunchedEffect(Unit) {
+        if (!Prefs(ctx).setupDone) return@LaunchedEffect
+        val info = try {
+            withContext(Dispatchers.IO) { Updates.check(ctx) }
+        } catch (e: Exception) {
+            AppLog.d(ctx, "Update check failed: " + e.message)
+            null
+        }
+        if (info != null && Prefs(ctx).updateSkipped != info.version) update = info
+    }
+
     when (current) {
         Screen.HOME -> HomeScreen(nav = push)
         Screen.PROFILE -> ProfileScreen(nav = push, onBack = pop)
@@ -116,5 +136,12 @@ fun AppRoot() {
         Screen.LIST_SELECTED -> ContactListScreen(kind = "selected", onBack = pop)
         Screen.LIST_IGNORED -> ContactListScreen(kind = "ignored", onBack = pop)
         Screen.ADB -> AdbScreen(onBack = pop)
+    }
+
+    update?.let { info ->
+        UpdateDialog(info = info, current = Updates.current(ctx), onLater = {
+            Prefs(ctx).updateSkipped = info.version
+            update = null
+        })
     }
 }

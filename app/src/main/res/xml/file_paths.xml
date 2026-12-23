@@ -2,4 +2,5 @@
 <paths>
     <files-path name="rec" path="recordings/" />
     <files-path name="logs" path="logs/" />
+    <cache-path name="updates" path="updates/" />
 </paths>

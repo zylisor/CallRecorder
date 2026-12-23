@@ -1,0 +1,240 @@
+package com.sakib.callrecorder
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** A release on GitHub that is newer than this build. */
+data class UpdateInfo(
+    val version: String,
+    val notes: String,
+    val apkUrl: String,
+    val pageUrl: String
+)
+
+/**
+ * Checks GitHub for a newer release of this app. The repo is public, so the check needs no key.
+ */
+object Updates {
+    private const val REPO = "zylisor/CallRecorder"
+    private const val API = "https://api.github.com/repos/" + REPO + "/releases/latest"
+    private const val UA = "CallRecorder-Android"
+
+    fun current(ctx: Context): String = AppInfo.version(ctx)
+
+    /** True when version [a] is newer than version [b]. "1.5.0" is newer than "1.4.11". */
+    fun isNewer(a: String, b: String): Boolean {
+        val x = a.trim().removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
+        val y = b.trim().removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(x.size, y.size)) {
+            val p = x.getOrElse(i) { 0 }
+            val q = y.getOrElse(i) { 0 }
+            if (p != q) return p > q
+        }
+        return false
+    }
+
+    /**
+     * Returns the newer release, or null when this build is already the latest. Throws when the
+     * phone is offline or GitHub cannot be reached.
+     */
+    suspend fun check(ctx: Context): UpdateInfo? = withContext(Dispatchers.IO) {
+        val c = URL(API).openConnection() as HttpURLConnection
+        c.connectTimeout = 10_000
+        c.readTimeout = 15_000
+        c.setRequestProperty("Accept", "application/vnd.github+json")
+        c.setRequestProperty("User-Agent", UA)
+        try {
+            val code = c.responseCode
+            if (code != 200) throw IOException("GitHub answered " + code)
+            val body = c.inputStream.bufferedReader().use { it.readText() }
+            val json = JSONObject(body)
+            val tag = json.optString("tag_name").trim().removePrefix("v")
+            if (tag.isBlank() || !isNewer(tag, current(ctx))) return@withContext null
+            val assets = json.optJSONArray("assets")
+            var apk = ""
+            if (assets != null) {
+                for (i in 0 until assets.length()) {
+                    val a = assets.getJSONObject(i)
+                    if (a.optString("name").endsWith(".apk", true)) {
+                        apk = a.optString("browser_download_url")
+                        break
+                    }
+                }
+            }
+            UpdateInfo(
+                version = tag,
+                notes = json.optString("body").trim(),
+                apkUrl = apk,
+                pageUrl = json.optString("html_url")
+            )
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** Downloads the release APK into the app cache. [onProgress] gets 0..100, or -1 if unknown. */
+    suspend fun download(ctx: Context, info: UpdateInfo, onProgress: (Int) -> Unit): File =
+        withContext(Dispatchers.IO) {
+            if (info.apkUrl.isBlank()) throw IOException("This release has no APK file")
+            val dir = File(ctx.cacheDir, "updates")
+            dir.mkdirs()
+            val out = File(dir, "CallRecorder-" + info.version + ".apk")
+            val part = File(out.path + ".part")
+            try {
+                val c = URL(info.apkUrl).openConnection() as HttpURLConnection
+                c.connectTimeout = 15_000
+                c.readTimeout = 30_000
+                c.setRequestProperty("User-Agent", UA)
+                try {
+                    val code = c.responseCode
+                    if (code != 200) throw IOException("Download failed (" + code + ")")
+                    val total = c.contentLengthLong
+                    var done = 0L
+                    c.inputStream.use { input ->
+                        part.outputStream().use { sink ->
+                            val buf = ByteArray(64 * 1024)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                sink.write(buf, 0, n)
+                                done += n
+                                if (total > 0) onProgress(((done * 100) / total).toInt())
+                            }
+                        }
+                    }
+                } finally {
+                    c.disconnect()
+                }
+                if (part.length() < 1024 * 1024) throw IOException("The downloaded file is too small")
+                if (out.exists()) out.delete()
+                if (!part.renameTo(out)) {
+                    part.copyTo(out, true)
+                    part.delete()
+                }
+                onProgress(100)
+                out
+            } finally {
+                if (part.exists()) part.delete()
+            }
+        }
+
+    /** Opens the phone's install screen for the downloaded APK. */
+    fun install(ctx: Context, file: File) {
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
+        val i = Intent(Intent.ACTION_VIEW)
+        i.setDataAndType(uri, "application/vnd.android.package-archive")
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ctx.startActivity(i)
+    }
+
+    /** Opens the release page in the browser. */
+    fun openPage(ctx: Context, info: UpdateInfo) {
+        try {
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse(info.pageUrl))
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(i)
+        } catch (e: Exception) {
+            AppLog.d(ctx, "Update page failed: " + e.message)
+        }
+    }
+}
+
+/**
+ * The "update available" popup. It shows the new version and its notes. "Download" gets the APK and
+ * opens the phone's install screen; "Later" hides the popup for this version.
+ */
+@Composable
+fun UpdateDialog(info: UpdateInfo, current: String, onLater: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // Null while idle; 0..100 while the APK downloads.
+    var progress by remember { mutableStateOf<Int?>(null) }
+    var error by remember { mutableStateOf("") }
+    val busy = progress != null
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onLater() },
+        title = { Text("Update available") },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Call Recorder " + info.version + " is on GitHub. You have " + current + "."
+                )
+                if (info.notes.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        info.notes.take(900),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())
+                    )
+                }
+                if (busy) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Downloading... " + (progress ?: 0) + "%")
+                }
+                if (error.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy,
+                onClick = {
+                    if (info.apkUrl.isBlank()) {
+                        Updates.openPage(ctx, info)
+                        onLater()
+                        return@TextButton
+                    }
+                    error = ""
+                    progress = 0
+                    scope.launch {
+                        try {
+                            val f = Updates.download(ctx, info) { p -> progress = p }
+                            Updates.install(ctx, f)
+                            onLater()
+                        } catch (e: Exception) {
+                            AppLog.d(ctx, "Update download failed: " + e.message)
+                            error = "Download failed. Check the internet and try again."
+                            progress = null
+                        }
+                    }
+                }
+            ) { Text(if (busy) "Downloading..." else "Download") }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onLater) { Text("Later") }
+        }
+    )
+}

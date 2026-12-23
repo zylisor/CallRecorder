@@ -20,10 +20,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
@@ -45,6 +47,31 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
     var showPin by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
     var folderName by remember { mutableStateOf(StorageFolder.describe(ctx)) }
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var updateStatus by remember { mutableStateOf("You have version " + Updates.current(ctx)) }
+    var updateFound by remember { mutableStateOf<UpdateInfo?>(null) }
+    fun checkForUpdates() {
+        if (checking) return
+        checking = true
+        updateStatus = "Checking GitHub for the latest version..."
+        scope.launch {
+            try {
+                val info = Updates.check(ctx)
+                if (info != null) {
+                    updateFound = info
+                    updateStatus = "Version " + info.version + " is available"
+                } else {
+                    updateStatus = "You have the latest version (" + Updates.current(ctx) + ")"
+                }
+            } catch (e: Exception) {
+                AppLog.d(ctx, "Update check failed: " + e.message)
+                updateStatus = "Could not check. Check the internet and try again."
+            } finally {
+                checking = false
+            }
+        }
+    }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             StorageFolder.pick(ctx, uri)
@@ -285,6 +312,11 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                 RadioRow("After 90 days", "", days == 90) { days = 90; prefs.autoDeleteDays = 90 }
             }
 
+            SectionTitle("Updates")
+            SettingsCard {
+                LinkRow("Check for updates", updateStatus) { checkForUpdates() }
+            }
+
             SectionTitle("Help and tools")
             SettingsCard {
                 LinkRow("Setup guide", "Permissions and Xiaomi settings, step by step") { nav(Screen.SETUP) }
@@ -317,13 +349,21 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
             onDismissRequest = { showPrivacy = false },
             title = { Text("Privacy") },
             text = {
-                Text("This app sends nothing anywhere: no server, no account, no analytics. It does ask " +
-                    "for the internet permission, but only to reach this phone's own adb daemon on " +
-                    "127.0.0.1 for recording method E. Recordings, names and settings stay on this phone. " +
-                    "Contact names are read only to show who you talked to. Nothing is uploaded or shared " +
-                    "unless you tap Share yourself.")
+                Text("This app sends nothing anywhere: no server, no account, no analytics. It asks for " +
+                    "the internet permission for two things only: to reach this phone's own adb daemon " +
+                    "on 127.0.0.1 for recording method E, and to ask GitHub for the latest version " +
+                    "number of the app (an update check; nothing about you is sent). Recordings, names " +
+                    "and settings stay on this phone. Contact names are read only to show who you " +
+                    "talked to. Nothing is uploaded or shared unless you tap Share yourself.")
             },
             confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("OK") } }
         )
+    }
+
+    updateFound?.let { info ->
+        UpdateDialog(info = info, current = Updates.current(ctx), onLater = {
+            Prefs(ctx).updateSkipped = info.version
+            updateFound = null
+        })
     }
 }

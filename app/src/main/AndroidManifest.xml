@@ -6,6 +6,8 @@
     <!-- Only for the app's own adb connection: it talks to 127.0.0.1 (this phone) and nothing else.
          Android requires this permission for any socket, even a loopback one. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Needed only to open the phone's install screen for an update the user asked to download. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 
     <queries>

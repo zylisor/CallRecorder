@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 - update check
+- New: the app now tells you when a newer version is on GitHub. When the app starts it looks for the
+  latest release, and if there is a newer one a popup says so, with the release notes. Tap "Download"
+  to fetch the APK and open the phone's install screen, or "Later" to hide it for that version.
+- New: Settings has an "Updates" section with "Check for updates". It shows your version, checks GitHub
+  and says either that you have the latest version or which one is available.
+- The repo is public, so the app reads the release list from GitHub with no key or account.
+- New: the build workflow now keeps only the last 5 releases on GitHub and deletes the older ones.
+
 ## 1.4.11 - a review of the whole app
 - Fixed: the version shown on My Profile and in the Diagnostics report was frozen at 1.4.7, because it
   was a hand-written constant. It is now read from the installed APK, so it always matches the build.

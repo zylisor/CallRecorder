@@ -112,6 +112,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("monitoringWanted", true)
         set(v) { sp.edit().putBoolean("monitoringWanted", v).apply() }
 
+    /** Version the user said "Later" to in the update popup, so it does not pop again. */
+    var updateSkipped: String
+        get() = sp.getString("updateSkipped", "") ?: ""
+        set(v) { sp.edit().putString("updateSkipped", v).apply() }
+
     var lastReport: String
         get() = sp.getString("lastReport", "") ?: ""
         set(v) { sp.edit().putString("lastReport", v).apply() }
