@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.3 - ADB check at call start off the main thread
+- Fixed: when a call started, the app checked the in-app ADB link with a socket round trip on the
+  main thread. That live check now runs on a background thread. The normal microphone methods start
+  right after it when the link is down; when no ADB connection is known, they start at once as
+  before.
+- If the call ends before the background check returns, the check is dropped and no recording
+  starts. A second start request during the check is ignored.
+
 ## 1.5.2 - ADB connect and disconnect fixes
 - Fixed: opening the app could freeze for a moment when the in-app ADB link was dead. The reconnect
   check that runs on resume now does all its socket work on a background thread.

@@ -222,6 +222,15 @@ class CallRecorderEngine(private val ctx: Context) {
     private var shellActive = false
     private var adbActive = false
 
+    /** True while the background ADB live check runs for a call that is being set up. */
+    @Volatile private var adbPending = false
+
+    /** Bumped when a start or a stop happens, so a late ADB check result is ignored. */
+    @Volatile private var setupGen = 0
+
+    /** Guards [adbPending] between the main thread and the worker thread that stops a call. */
+    private val lock = Any()
+
     @Volatile
     var isRecording = false
         private set
@@ -252,7 +261,8 @@ class CallRecorderEngine(private val ctx: Context) {
     }
 
     fun start(dir: String, num: String, contactName: String) {
-        if (isRecording) return
+        if (isRecording || adbPending) return
+        setupGen++
         direction = dir
         number = num
         contact = contactName
@@ -273,8 +283,27 @@ class CallRecorderEngine(private val ctx: Context) {
         shellActive = false
         adbActive = false
         if (tryStartShizuku()) return
-        if (tryStartAdb()) return
+        if (tryStartAdbAsync()) return
+        if (adbEnabledForThisCall()) {
+            if (requested == Strategy.ADB) {
+                notes.append("Method E (in-app ADB) was chosen but the app is not connected to the phone's ADB. Using the normal method instead.\n")
+            }
+        }
+        startNormal()
+    }
 
+    /** True when this call should consider method E (in-app ADB). */
+    private fun adbEnabledForThisCall(): Boolean {
+        if (!prefs.adbEnabled) return false
+        if (requested != Strategy.ADB && requested != Strategy.AUTO) return false
+        return file != null
+    }
+
+    /**
+     * Starts the normal microphone methods: speaker setup, first audio source, recording state.
+     * Called right away when method E is off, or from [afterAdbCheck] when it is not usable.
+     */
+    private fun startNormal() {
         if (prefs.speakerAuto) {
             speakerOn = AudioHelper.enableSpeaker(ctx)
             notes.append("Speakerphone auto-on: " + (if (speakerOn) "done" else "not possible on this phone") + "\n")
@@ -427,16 +456,45 @@ class CallRecorderEngine(private val ctx: Context) {
      * starts itself through its own adb connection, so the Shizuku app is not needed. Used when the
      * method is Auto or E and the in-app ADB connection is up. If anything fails the normal
      * microphone methods take over, exactly like the Shizuku path.
+     *
+     * The live check ([AdbHub.isReady]) does a socket round trip, so it runs on a worker thread and
+     * the start finishes on the main thread in [afterAdbCheck]. Returns true when the check is now
+     * running in the background; the normal methods start only after it answers.
      */
-    private fun tryStartAdb(): Boolean {
-        if (!prefs.adbEnabled) return false
-        if (requested != Strategy.ADB && requested != Strategy.AUTO) return false
-        if (!AdbHub.isReady()) {
-            if (requested == Strategy.ADB) {
+    private fun tryStartAdbAsync(): Boolean {
+        if (!adbEnabledForThisCall()) return false
+        // Cheap in-memory flag first: with no known connection there is nothing to check and the
+        // normal methods can start at once.
+        if (!AdbHub.isConnected()) return false
+        val gen = setupGen
+        adbPending = true
+        Thread {
+            val ready = try {
+                AdbHub.isReady()
+            } catch (t: Throwable) {
+                false
+            }
+            handler.post { afterAdbCheck(gen, ready) }
+        }.also { it.isDaemon = true }.start()
+        return true
+    }
+
+    /** Runs on the main thread when the background ADB check answers. */
+    private fun afterAdbCheck(gen: Int, ready: Boolean) {
+        synchronized(lock) {
+            // The call may have ended, or another start may have replaced this one.
+            if (!adbPending || gen != setupGen) return
+            adbPending = false
+            if (ready && startAdbCapture()) return
+            if (!ready && requested == Strategy.ADB) {
                 notes.append("Method E (in-app ADB) was chosen but the app is not connected to the phone's ADB. Using the normal method instead.\n")
             }
-            return false
+            startNormal()
         }
+    }
+
+    /** Starts the method E capture on a live connection. Returns false when it could not start. */
+    private fun startAdbCapture(): Boolean {
         val f = file ?: return false
         val err = AdbHub.startCapture(ctx, f.name)
         if (err.isNotEmpty()) {
@@ -608,6 +666,22 @@ class CallRecorderEngine(private val ctx: Context) {
     }
 
     fun stop(): Rec? {
+        synchronized(lock) {
+            if (adbPending) {
+                // The call ended before the background ADB check came back: nothing was recorded,
+                // and the late check result is dropped because adbPending is now false.
+                adbPending = false
+                setupGen++
+                file?.delete()
+                file = null
+                attempts.clear()
+                RecordingStore.active.clear()
+                AppState.recording = false
+                AppState.liveWith = ""
+                Notifs.update(ctx, "Ready - waiting for calls")
+                return null
+            }
+        }
         if (!isRecording) return null
         isRecording = false
         handler.removeCallbacksAndMessages(null)
@@ -771,6 +845,6 @@ class CallRecorderEngine(private val ctx: Context) {
     }
 
     fun shutdown() {
-        if (isRecording) stop()
+        if (isRecording || adbPending) stop()
     }
 }
