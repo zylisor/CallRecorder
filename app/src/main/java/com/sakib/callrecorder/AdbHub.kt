@@ -147,10 +147,14 @@ object AdbHub {
         val prefs = Prefs(ctx)
         // Respect the switch in Settings: when method E is turned off, do not reconnect on resume.
         if (!prefs.adbEnabled) return
-        if (prefs.adbPort <= 0 || isReady()) return
+        if (prefs.adbPort <= 0) return
         val app = ctx.applicationContext
+        val port = prefs.adbPort
+        // This is called from onResume, so everything that touches the socket - including the
+        // live check - stays on this worker thread and never freezes the screen.
         Thread {
-            val e = connect(app, prefs.adbPort)
+            if (isReady()) return@Thread
+            val e = connect(app, port)
             if (e.isNotEmpty()) AppLog.d(app, "ADB: automatic connect: " + e)
         }.also { it.isDaemon = true }.start()
     }

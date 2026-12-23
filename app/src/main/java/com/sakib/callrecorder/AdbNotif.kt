@@ -2,6 +2,8 @@ package com.sakib.callrecorder
 
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.os.Handler
+import android.os.Looper
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
@@ -122,6 +124,7 @@ object AdbNotif {
             connecting = false
             lastError = e
             refresh(app)
+            bumpTick()
         }.also { it.isDaemon = true }.start()
     }
 
@@ -130,7 +133,13 @@ object AdbNotif {
         val app = ctx.applicationContext
         Thread {
             AdbHub.disconnect(app)
+            bumpTick()
         }.also { it.isDaemon = true }.start()
+    }
+
+    /** Tells the screens to redraw their ADB status after a change made from the notification. */
+    private fun bumpTick() {
+        Handler(Looper.getMainLooper()).post { AppState.adbTick++ }
     }
 
     /** Called by [AdbHub.connect] once it knows the result, so the text matches every path. */

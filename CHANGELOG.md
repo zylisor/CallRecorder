@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.2 - ADB connect and disconnect fixes
+- Fixed: opening the app could freeze for a moment when the in-app ADB link was dead. The reconnect
+  check that runs on resume now does all its socket work on a background thread.
+- Fixed: after using Disconnect or Connect in the ADB notification, the ADB status on the app's
+  screens now updates at once.
+
 ## 1.5.1 - ADB connection in the notification center
 - New: while method E (in-app ADB, no Shizuku app) is on, the notification center now shows an
   "ADB connection" notification. It says whether the app is linked to the phone's adb and has a
