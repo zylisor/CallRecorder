@@ -81,10 +81,16 @@ object StorageFolder {
             root.findFile(file.name)?.delete()
             val doc = root.createFile("audio/mp4", file.name)
                 ?: return "could not create the file in the chosen folder"
-            val out = ctx.contentResolver.openOutputStream(doc.uri)
-                ?: return "could not open the file in the chosen folder"
-            out.use { stream -> file.inputStream().use { it.copyTo(stream) } }
-            ""
+            try {
+                val out = ctx.contentResolver.openOutputStream(doc.uri)
+                    ?: throw java.io.IOException("could not open the file in the chosen folder")
+                out.use { stream -> file.inputStream().use { it.copyTo(stream) } }
+                ""
+            } catch (t: Throwable) {
+                // A half-written copy is worse than none: remove it from the chosen folder.
+                try { doc.delete() } catch (t2: Throwable) { }
+                t.javaClass.simpleName + " " + (t.message ?: "")
+            }
         } catch (t: Throwable) {
             t.javaClass.simpleName + " " + (t.message ?: "")
         }

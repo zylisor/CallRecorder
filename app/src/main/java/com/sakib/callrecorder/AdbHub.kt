@@ -50,6 +50,9 @@ object AdbHub {
     @Volatile private var cachedPeak = 0
     @Volatile private var lastShell = ""
 
+    /** Only one connect or disconnect runs at a time, so two callers cannot overwrite each other. */
+    private val connLock = Any()
+
     // ------------------------------------------------------------------ key + pairing
 
     private fun keyDir(ctx: Context): File = File(ctx.filesDir, "adbkey")
@@ -108,6 +111,7 @@ object AdbHub {
         if (port <= 0) return "Enter the port shown on the Wireless debugging screen."
         val keyError = ensureCert(ctx)
         if (keyError.isNotEmpty()) return keyError
+        synchronized(connLock) {
         disconnect(null)
         return try {
             val k = Kadb.create(HOST, port, connectTimeout = 15000, socketTimeout = 0)
@@ -140,6 +144,7 @@ object AdbHub {
             AdbNotif.noteResult(ctx, msg)
             msg
         }
+        }
     }
 
     /** Reconnects in the background if the user already chose a port. Called when the app opens. */
@@ -153,21 +158,23 @@ object AdbHub {
         // This is called from onResume, so everything that touches the socket - including the
         // live check - stays on this worker thread and never freezes the screen.
         Thread {
-            if (isReady()) return@Thread
+            if (isConnected() && isReady()) return@Thread
             val e = connect(app, port)
             if (e.isNotEmpty()) AppLog.d(app, "ADB: automatic connect: " + e)
         }.also { it.isDaemon = true }.start()
     }
 
     fun disconnect(ctx: Context?) {
-        capturing = false
-        alive = false
-        stopPoller()
-        try { worker?.interrupt() } catch (t: Throwable) { }
-        worker = null
-        try { kadb?.close() } catch (t: Throwable) { }
-        kadb = null
-        connectedPort = 0
+        synchronized(connLock) {
+            capturing = false
+            alive = false
+            stopPoller()
+            try { worker?.interrupt() } catch (t: Throwable) { }
+            worker = null
+            try { kadb?.close() } catch (t: Throwable) { }
+            kadb = null
+            connectedPort = 0
+        }
         if (ctx != null) {
             AppLog.d(ctx, "ADB: disconnected")
             AdbNotif.onDisconnect(ctx)
@@ -259,21 +266,35 @@ object AdbHub {
         while (SystemClock.elapsedRealtime() < deadline) {
             val s = readStatus(k)
             if (s.startsWith("ERROR")) {
-                capturing = false
-                stopPoller()
-                cleanRemote(k)
                 val msg = s.removePrefix("ERROR").trim()
-                AppLog.d(ctx, "ADB: helper could not start: " + msg)
+                failStart(k, ctx, msg)
                 return msg
             }
             if (s.startsWith("STARTED") || s.startsWith("PEAK")) return ""
             try { Thread.sleep(120) } catch (t: InterruptedException) { }
         }
         val detail = if (lastShell.isBlank()) "" else " (" + lastShell.lines().first() + ")"
+        val msg = "the helper did not start in time" + detail
+        failStart(k, ctx, msg)
+        return msg
+    }
+
+    /**
+     * Stops a helper that failed to start. The stop file makes it exit as soon as it reaches its
+     * loop, and the slow wait for the shell plus the cleanup run on a worker so the caller is not
+     * held up. Without the stop file the shell process could keep running for the whole call.
+     */
+    private fun failStart(k: Kadb, ctx: Context, msg: String) {
         capturing = false
         stopPoller()
-        cleanRemote(k)
-        return "the helper did not start in time" + detail
+        val th = worker
+        worker = null
+        try { k.shell("touch $REMOTE_STOP") } catch (t: Throwable) { }
+        Thread {
+            try { th?.join(3000) } catch (e: InterruptedException) { }
+            cleanRemote(k)
+        }.also { it.isDaemon = true }.start()
+        AppLog.d(ctx, "ADB: helper not ready: " + msg)
     }
 
     /** Latest level reported by the helper (0..32767). Read from memory, never from the network. */

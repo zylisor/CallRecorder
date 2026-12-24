@@ -457,51 +457,75 @@ class CallRecorderEngine(private val ctx: Context) {
      * method is Auto or E and the in-app ADB connection is up. If anything fails the normal
      * microphone methods take over, exactly like the Shizuku path.
      *
-     * The live check ([AdbHub.isReady]) does a socket round trip, so it runs on a worker thread and
-     * the start finishes on the main thread in [afterAdbCheck]. Returns true when the check is now
-     * running in the background; the normal methods start only after it answers.
+     * The live check ([AdbHub.isReady]) and the helper start ([AdbHub.startCapture]) both do
+     * socket work, so they run on a worker thread; the main thread only applies the answer in
+     * [afterAdbCheck]. Returns true when the work is now running in the background; the normal
+     * methods start only after it answers.
      */
     private fun tryStartAdbAsync(): Boolean {
         if (!adbEnabledForThisCall()) return false
         // Cheap in-memory flag first: with no known connection there is nothing to check and the
         // normal methods can start at once.
         if (!AdbHub.isConnected()) return false
+        val capFile = file ?: return false
         val gen = setupGen
         adbPending = true
         Thread {
-            val ready = try {
-                AdbHub.isReady()
+            var ready = false
+            var err = ""
+            try {
+                if (AdbHub.isReady()) {
+                    ready = true
+                    err = AdbHub.startCapture(ctx, capFile.name)
+                }
             } catch (t: Throwable) {
-                false
+                ready = false
             }
-            handler.post { afterAdbCheck(gen, ready) }
+            if (gen != setupGen) {
+                // The call ended while the helper was starting: stop it here, off the main thread.
+                if (ready && err.isEmpty()) {
+                    try { AdbHub.abortCapture() } catch (t: Throwable) { }
+                }
+                return@Thread
+            }
+            handler.post { afterAdbCheck(gen, ready, err) }
         }.also { it.isDaemon = true }.start()
         return true
     }
 
-    /** Runs on the main thread when the background ADB check answers. */
-    private fun afterAdbCheck(gen: Int, ready: Boolean) {
+    /** Runs on the main thread when the background ADB start answers. */
+    private fun afterAdbCheck(gen: Int, ready: Boolean, err: String) {
         synchronized(lock) {
             // The call may have ended, or another start may have replaced this one.
-            if (!adbPending || gen != setupGen) return
+            if (!adbPending || gen != setupGen) {
+                if (ready && err.isEmpty()) abortAdbInBackground()
+                return
+            }
             adbPending = false
-            if (ready && startAdbCapture()) return
-            if (!ready && requested == Strategy.ADB) {
+            if (ready && err.isEmpty()) {
+                if (startAdbCapture()) return
+                abortAdbInBackground()
+            } else if (ready) {
+                notes.append("In-app ADB capture could not start: " + err + ". Using the normal method instead.\n")
+                AppLog.d(ctx, "In-app ADB capture failed to start: " + err)
+            } else if (requested == Strategy.ADB) {
                 notes.append("Method E (in-app ADB) was chosen but the app is not connected to the phone's ADB. Using the normal method instead.\n")
             }
             startNormal()
         }
     }
 
-    /** Starts the method E capture on a live connection. Returns false when it could not start. */
+    /** Stops a helper whose call has already ended, without blocking the caller. */
+    private fun abortAdbInBackground() {
+        if (adbPending) return
+        Thread {
+            try { AdbHub.abortCapture() } catch (t: Throwable) { }
+        }.also { it.isDaemon = true }.start()
+    }
+
+    /** Marks the method E capture as running. The helper itself was started on the worker thread. */
     private fun startAdbCapture(): Boolean {
         val f = file ?: return false
-        val err = AdbHub.startCapture(ctx, f.name)
-        if (err.isNotEmpty()) {
-            notes.append("In-app ADB capture could not start: " + err + ". Using the normal method instead.\n")
-            AppLog.d(ctx, "In-app ADB capture failed to start: " + err)
-            return false
-        }
         adbActive = true
         attemptStart = SystemClock.elapsedRealtime()
         candidates = listOf(Candidate(Strategy.LABEL_E, MediaRecorder.AudioSource.VOICE_CALL, "VOICE_CALL"))

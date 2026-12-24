@@ -1,5 +1,7 @@
 package com.sakib.callrecorder
 
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -77,7 +79,12 @@ fun BothVoicesCard(onOpenAdb: () -> Unit) {
                         onOpenAdb()
                     }
                 } else {
-                    AdbHub.disconnect(ctx.applicationContext)
+                    // Closing the socket can block for a moment, so it stays off the main thread.
+                    val app = ctx.applicationContext
+                    Thread {
+                        AdbHub.disconnect(app)
+                        Handler(Looper.getMainLooper()).post { AppState.adbTick++ }
+                    }.also { it.isDaemon = true }.start()
                 }
                 AdbNotif.refresh(ctx.applicationContext)
                 AppState.adbTick++

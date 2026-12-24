@@ -42,10 +42,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.CallRecorder">
 
+        <!-- Rotation is handled in place: otherwise the activity is recreated and the mini player
+             stops the recording it is playing. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
         </activity>
 
         <!-- Launcher icon colours. settings > App icon switches between these aliases; exactly one

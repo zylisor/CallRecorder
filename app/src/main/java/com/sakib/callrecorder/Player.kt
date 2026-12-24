@@ -57,8 +57,8 @@ object Player {
 
     private fun open(id: String, file: File) {
         stopCurrent()
+        val m = MediaPlayer()
         try {
-            val m = MediaPlayer()
             m.setDataSource(file.absolutePath)
             m.setOnCompletionListener {
                 isPlaying = false
@@ -82,6 +82,8 @@ object Player {
             posMs = 0
             isPlaying = true
         } catch (e: Exception) {
+            // Release the player that never became the current one, so broken files do not leak it.
+            try { m.release() } catch (e2: Exception) { }
             stopCurrent()
         }
     }

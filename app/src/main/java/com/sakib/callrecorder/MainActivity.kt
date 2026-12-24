@@ -50,7 +50,16 @@ class MainActivity : ComponentActivity() {
         // Only lock on a fresh start, not when the screen is recreated (for example on rotation).
         AppState.locked = prefs.lockEnabled && prefs.pinHash.isNotEmpty() && !AppState.unlocked
         autoStartMonitoring()
-        RecordingStore(this).purgeOld(prefs.autoDeleteDays)
+        // Deleting old recordings reads the index and removes files, so it runs off the main thread.
+        val autoDays = prefs.autoDeleteDays
+        if (autoDays > 0) {
+            val app = applicationContext
+            Thread {
+                try { RecordingStore(app).purgeOld(autoDays) } catch (t: Throwable) {
+                    AppLog.d(app, "Auto-delete failed: " + t.javaClass.simpleName + " " + t.message)
+                }
+            }.also { it.isDaemon = true }.start()
+        }
         setContent {
             AppTheme {
                 Surface(

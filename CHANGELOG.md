@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.5.6 - audit fixes
+- Fixed: starting a call in method E (in-app ADB) did all its adb work on the main thread: the live
+  check, putting the helper on the phone and waiting up to 1.5 s for it. That work now runs on a
+  worker thread, so the screen cannot freeze at the start of a call.
+- Fixed: when the helper failed to start, its shell process could keep running on the phone for the
+  rest of the call. It is now told to stop, and the cleanup runs on a worker.
+- Fixed: if a call ended while the ADB helper was still starting, the helper was left running. It is
+  now stopped right away.
+- Fixed: connecting or disconnecting in two places at once (for example tapping Connect while the
+  app was also reconnecting) could replace the live connection and leak the old one. Connect and
+  disconnect now run one at a time, and the automatic reconnect does nothing when the link is up.
+- Fixed: turning the in-app ADB switch off closed the socket on the main thread. It now runs in the
+  background.
+- Fixed: when the recorder service was stopped during a call, finishing the recording (stopping the
+  recorder, decoding the file, rewriting the index) ran on the main thread. It now runs on a worker.
+- Fixed: starting the service also started a needless "stop recording" worker when the phone was
+  already idle.
+- Fixed: rotating the phone recreated the screen, which stopped the recording that was playing in
+  the small player. Rotation is now handled in place.
+- Fixed: opening a recording that cannot be read leaked its player.
+- Fixed: a failed copy into the chosen folder could leave a half-written file there. It is removed now.
+- Fixed: the auto-delete check at app start read the index and deleted files on the main thread. It
+  now runs in the background.
+
 ## 1.5.5 - less text on the screens
 - Shortened the extra description text on every screen to 1-2 lines, or removed it: Settings,
   Both voices, My Profile, How to use, Setup guide steps, the Diagnostics legend, the Home header

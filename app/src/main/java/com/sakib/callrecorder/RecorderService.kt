@@ -138,6 +138,10 @@ class RecorderService : Service() {
         lastState = state
         AppLog.d(this, "Call state: " + state)
 
+        // When the listener is registered it reports the current state once. Idle there means no
+        // call is running, not that a call just ended, so there is nothing to finish off.
+        if (first && state == TelephonyManager.CALL_STATE_IDLE) return
+
         when (state) {
             TelephonyManager.CALL_STATE_RINGING -> {
                 ringingSeen = true
@@ -255,7 +259,17 @@ class RecorderService : Service() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         unregisterCallState()
-        engine.shutdown()
+        // Finishing a recording stops the recorder, decodes the file and rewrites the index, so it
+        // must not run on the main thread while the service is going away.
+        val e = engine
+        val app = applicationContext
+        Thread {
+            try {
+                e.shutdown()
+            } catch (t: Throwable) {
+                AppLog.d(app, "Shutdown failed: " + t.javaClass.simpleName + " " + t.message)
+            }
+        }.also { it.isDaemon = true }.start()
         AppState.monitoring = false
         AppState.recording = false
         AppLog.d(this, "Service stopped")
