@@ -62,12 +62,14 @@ class BootReceiver : BroadcastReceiver() {
     }
 }
 
-/** The Connect / Disconnect buttons of the ADB connection notification. Not exported. */
+/** The buttons and text replies of the ADB connection notification. Not exported. */
 class AdbActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             AdbNotif.ACTION_CONNECT -> AdbNotif.connectFromNotif(context)
             AdbNotif.ACTION_DISCONNECT -> AdbNotif.disconnectFromNotif(context)
+            AdbNotif.ACTION_INPUT -> AdbNotif.handleInput(context, intent)
+            AdbNotif.ACTION_DISMISS -> AdbNotif.dismissConnected(context)
         }
     }
 }

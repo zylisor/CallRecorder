@@ -82,7 +82,7 @@ fun ProfileScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScreenScroll("PROFILE"))
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
         ) {

@@ -64,6 +64,8 @@ fun BothVoicesCard(onOpenAdb: () -> Unit) {
                 adbOn = on
                 prefs.adbEnabled = on
                 if (on) {
+                    // Start the notification flow from its first step (pairing port).
+                    AdbNotif.resetFlow()
                     val port = prefs.adbPort
                     if (port > 0) {
                         Thread {

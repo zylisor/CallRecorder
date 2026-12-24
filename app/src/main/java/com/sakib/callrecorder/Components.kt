@@ -60,6 +60,8 @@ fun GradientHeader(
                 IconButton(onClick = onBack) { AppIcon(Ico.BACK, Color.White, 24.dp) }
             } else if (leading != null) {
                 leading()
+                // Small gap between the leading item (for example the profile picture) and the title.
+                Spacer(Modifier.width(10.dp))
             } else {
                 Spacer(Modifier.width(16.dp))
             }

@@ -57,7 +57,7 @@ fun SetupScreen(onBack: () -> Unit, onOpenAdb: () -> Unit = {}) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScreenScroll("SETUP"))
                 .navigationBarsPadding()
                 .padding(16.dp)
         ) {

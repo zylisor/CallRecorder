@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.4 - Home header, ADB notification flow, scroll memory
+- Home: the tick button that started selection mode is removed. Long-press a recording or use its
+  menu > Select to select recordings.
+- Home: the profile picture is a little bigger (34 dp) and there is a small gap between it and the
+  "Call Recorder" title.
+- In-app ADB notification: when method E is on and the app is not connected, the notification now
+  asks for the pairing port, then the 6 digit code, then the connect port right in the notification
+  center. When connected, it says "Connected successfully" and can be closed (swiped away) or
+  disconnected with its button.
+- Scroll position: going back to a screen now shows the same scroll position where you were.
+  The home list also keeps its tab and scroll position.
+
 ## 1.5.3 - ADB check at call start off the main thread
 - Fixed: when a call started, the app checked the in-app ADB link with a socket round trip on the
   main thread. That live check now runs on a background thread. The normal microphone methods start

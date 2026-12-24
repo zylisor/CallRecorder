@@ -86,7 +86,7 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScreenScroll("SETTINGS"))
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
         ) {

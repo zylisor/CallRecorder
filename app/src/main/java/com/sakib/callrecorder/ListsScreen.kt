@@ -59,7 +59,7 @@ fun ContactListScreen(kind: String, onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScreenScroll("LIST_" + kind))
                 .navigationBarsPadding()
                 .padding(16.dp)
         ) {
@@ -140,7 +140,7 @@ fun HelpScreen(onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScreenScroll("HELP"))
                 .navigationBarsPadding()
                 .padding(16.dp)
         ) {

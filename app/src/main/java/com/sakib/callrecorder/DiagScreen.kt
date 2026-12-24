@@ -115,7 +115,7 @@ fun DiagScreen(onBack: () -> Unit) {
                 OutlinedButton(onClick = { AppState.resumeTick++ }) { Text("Refresh") }
             }
             Spacer(Modifier.height(8.dp))
-            Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Column(modifier = Modifier.weight(1f).verticalScroll(rememberScreenScroll("DIAG"))) {
                 Text(
                     report,
                     fontFamily = FontFamily.Monospace,

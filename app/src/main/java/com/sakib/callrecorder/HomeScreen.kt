@@ -37,7 +37,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,7 +59,8 @@ fun HomeScreen(nav: (Screen) -> Unit) {
     val ctx = LocalContext.current
     val store = remember { RecordingStore(ctx) }
     val recs = remember(AppState.recordingsTick) { store.load() }
-    var tab by remember { mutableIntStateOf(0) }
+    val tab = AppState.homeTab
+    val listState = rememberScreenListState("HOME")
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
     var toRename by remember { mutableStateOf<Rec?>(null) }
@@ -112,7 +112,7 @@ fun HomeScreen(nav: (Screen) -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     ProfileAvatar(
                         photo = avatar,
-                        size = 30.dp,
+                        size = 34.dp,
                         onClick = { nav(Screen.PROFILE) },
                         borderColor = Color.White.copy(alpha = 0.65f)
                     )
@@ -123,18 +123,6 @@ fun HomeScreen(nav: (Screen) -> Unit) {
             },
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (shown.isNotEmpty()) {
-                        IconButton(onClick = {
-                            if (selecting) {
-                                selecting = false
-                                picked = emptySet()
-                            } else {
-                                selecting = true
-                            }
-                        }) {
-                            AppIcon(if (selecting) Ico.CLOSE else Ico.CHECK, Color.White, 22.dp)
-                        }
-                    }
                     IconButton(onClick = {
                         searchOpen = !searchOpen
                         if (!searchOpen) query = ""
@@ -146,10 +134,10 @@ fun HomeScreen(nav: (Screen) -> Unit) {
         ) {
             MiniPlayerStrip()
             Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                TabItem(Ico.LIST, "ALL", tab == 0, { tab = 0 }, Modifier.weight(1f), Color.White)
-                TabItem(Ico.IN_ARROW, "INCOMING", tab == 1, { tab = 1 }, Modifier.weight(1f), Palette.CallIn)
-                TabItem(Ico.OUT_ARROW, "OUTGOING", tab == 2, { tab = 2 }, Modifier.weight(1f), Palette.CallOut)
-                TabItem(Ico.STAR, "FAVOURITE", tab == 3, { tab = 3 }, Modifier.weight(1f), Color.White)
+                TabItem(Ico.LIST, "ALL", tab == 0, { AppState.homeTab = 0 }, Modifier.weight(1f), Color.White)
+                TabItem(Ico.IN_ARROW, "INCOMING", tab == 1, { AppState.homeTab = 1 }, Modifier.weight(1f), Palette.CallIn)
+                TabItem(Ico.OUT_ARROW, "OUTGOING", tab == 2, { AppState.homeTab = 2 }, Modifier.weight(1f), Palette.CallOut)
+                TabItem(Ico.STAR, "FAVOURITE", tab == 3, { AppState.homeTab = 3 }, Modifier.weight(1f), Color.White)
             }
         }
 
@@ -193,6 +181,7 @@ fun HomeScreen(nav: (Screen) -> Unit) {
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
+                    state = listState,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {

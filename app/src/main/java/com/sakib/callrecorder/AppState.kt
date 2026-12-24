@@ -21,6 +21,8 @@ object AppState {
     var shizukuTest by mutableStateOf("")
     var adbTick by mutableIntStateOf(0)
     var adbStatus by mutableStateOf("")
+    /** The home screen tab (0 ALL, 1 INCOMING, 2 OUTGOING, 3 FAVOURITE), kept across screens. */
+    var homeTab by mutableIntStateOf(0)
     /** Set when the ADB notification is tapped, so the app opens its in-app ADB setup screen. */
     var openAdb by mutableStateOf(false)
     /** Bumped when the profile photo or name changes, so the screens redraw. */

@@ -75,7 +75,7 @@ fun AdbScreen(onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScreenScroll("ADB"))
                 .navigationBarsPadding()
                 .padding(16.dp)
         ) {
@@ -191,8 +191,9 @@ fun AdbScreen(onBack: () -> Unit) {
             SettingsCard {
                 Text(
                     "Enter the port shown next to 'IP address & Port'. While method E is on, the " +
-                        "notification center also has an 'ADB connection' notification with a " +
-                        "Connect button, so you can connect there next time without opening the app.",
+                        "notification center also has an 'ADB connection' notification. You can pair " +
+                        "and connect right there: it asks for the pairing port, then the 6 digit code, " +
+                        "then the connect port.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)
