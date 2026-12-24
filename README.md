@@ -25,8 +25,9 @@ are kept. The build is signed with a release key that CI supplies (base64 secret
 `RELEASE_KEYSTORE_B64`), so new APKs install over old ones.
 
 The app also checks GitHub for a newer release when it starts, and Settings > Updates has a
-"Check for updates" row. A newer release shows a popup with the release notes and a "Download"
-button.
+"Check for updates" row. A newer release shows the popup "New version available" with the release
+notes and two buttons: "Update now" and "Cancel". The popup shows again at the next app start
+while the new version is still there.
 
 ## Recording methods
 

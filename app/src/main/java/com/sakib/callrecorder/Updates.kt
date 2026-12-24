@@ -169,8 +169,9 @@ object Updates {
 }
 
 /**
- * The "update available" popup. It shows the new version and its notes. "Download" gets the APK and
- * opens the phone's install screen; "Later" hides the popup for this version.
+ * The "new version available" popup. It shows the new version and its notes. "Update now" gets the
+ * APK and opens the phone's install screen; "Cancel" closes the popup. The popup shows again the
+ * next time the app is opened while the new version is still there.
  */
 @Composable
 fun UpdateDialog(info: UpdateInfo, current: String, onLater: () -> Unit) {
@@ -183,11 +184,11 @@ fun UpdateDialog(info: UpdateInfo, current: String, onLater: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = { if (!busy) onLater() },
-        title = { Text("Update available") },
+        title = { Text("New version available") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Call Recorder " + info.version + " is on GitHub. You have " + current + "."
+                    "Call Recorder " + info.version + " is available. You have " + current + "."
                 )
                 if (info.notes.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
@@ -231,10 +232,10 @@ fun UpdateDialog(info: UpdateInfo, current: String, onLater: () -> Unit) {
                         }
                     }
                 }
-            ) { Text(if (busy) "Downloading..." else "Download") }
+            ) { Text(if (busy) "Downloading..." else "Update now") }
         },
         dismissButton = {
-            TextButton(enabled = !busy, onClick = onLater) { Text("Later") }
+            TextButton(enabled = !busy, onClick = onLater) { Text("Cancel") }
         }
     )
 }

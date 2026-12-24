@@ -141,7 +141,7 @@ fun AppRoot() {
             AppLog.d(ctx, "Update check failed: " + e.message)
             null
         }
-        if (info != null && Prefs(ctx).updateSkipped != info.version) update = info
+        if (info != null) update = info
     }
 
     when (current) {
@@ -158,7 +158,7 @@ fun AppRoot() {
 
     update?.let { info ->
         UpdateDialog(info = info, current = Updates.current(ctx), onLater = {
-            Prefs(ctx).updateSkipped = info.version
+            // Hide it for now. It shows again at the next app start while the new version is there.
             update = null
         })
     }

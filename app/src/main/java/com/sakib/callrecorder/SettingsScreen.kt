@@ -291,7 +291,6 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
 
     updateFound?.let { info ->
         UpdateDialog(info = info, current = Updates.current(ctx), onLater = {
-            Prefs(ctx).updateSkipped = info.version
             updateFound = null
         })
     }

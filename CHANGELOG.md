@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.8 - new version popup at app start
+- When a new version is on GitHub, the popup "New version available" shows each time the app is
+  opened. Buttons: "Update now" and "Cancel". Cancel does not hide it forever.
+
 ## 1.5.7 - no app lock, first recording ready to play
 - Removed the app lock: no PIN, no lock screen. The app opens straight to the list.
 - The newest recording is picked for the small player by default. The small player shows it, and one
