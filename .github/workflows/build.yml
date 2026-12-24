@@ -1,6 +1,6 @@
 name: Release APK
 
-# Releases are built and published only from version tags like v1.5.9.
+# Releases are built and published only from version tags like v1.5.10.
 on:
   push:
     tags:
@@ -71,6 +71,9 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > app/release.keystore
           test -s app/release.keystore
           echo "Release keystore ready."
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
 
       - name: Run tests and build release APK
         env:

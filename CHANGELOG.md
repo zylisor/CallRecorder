@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.9 - safer updates and release pipeline
+## 1.5.10 - safer updates and release pipeline
 - An update is checked before it is installed: it must be signed with the release key, be this app,
   and be a newer version. If not, the update stops and a message is shown.
 - Update files are only taken from GitHub over HTTPS.
