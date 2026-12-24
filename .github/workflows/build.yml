@@ -1,83 +1,170 @@
-name: Build release APK
+name: Release APK
 
+# Releases are built and published only from version tags like v1.5.9.
 on:
   push:
-    branches: [ main, master ]
-  workflow_dispatch:
+    tags:
+      - 'v*'
 
+# Read-only by default. Only the publish job can write to the repository.
 permissions:
-  contents: write
+  contents: read
+
+env:
+  # SHA-256 of the release signing certificate (fingerprint). The same value is pinned in the app
+  # (Updates.RELEASE_CERT_SHA256) and checked again before an update is installed.
+  EXPECTED_SIGNER_SHA256: "c129013a7900c18906896c5e9ceffec1bedb6e45554643ccdf905442b9abfb2a"
 
 jobs:
   build:
+    name: Build and verify release APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Check that the tag matches versionName
+        run: |
+          VERSION=$(sed -n 's/.*versionName *= *"\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          if [ -z "$VERSION" ]; then
+            echo "::error::versionName not found in app/build.gradle.kts"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $VERSION"
+            exit 1
+          fi
+          echo "Version $VERSION matches tag $GITHUB_REF_NAME."
+
+      - name: Require signing secrets
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          MISSING=0
+          for N in RELEASE_KEYSTORE_B64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+            if [ -z "${!N}" ]; then
+              echo "::error::Secret $N is not set. The release cannot be signed."
+              MISSING=1
+            fi
+          done
+          if [ "$MISSING" != "0" ]; then exit 1; fi
+          echo "All signing secrets are present."
 
       - name: Write signing key
         env:
           KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > app/release.keystore
-            echo "Release keystore ready."
-          else
-            echo "::warning::RELEASE_KEYSTORE_B64 is not set; the APK will be debug-signed."
-          fi
+          echo "$KEYSTORE_B64" | base64 -d > app/release.keystore
+          test -s app/release.keystore
+          echo "Release keystore ready."
 
-      - name: Build release APK
+      - name: Run tests and build release APK
         env:
           RELEASE_STORE_FILE: release.keystore
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: gradle assembleRelease --stacktrace
+        run: ./gradlew :app:testReleaseUnitTest :app:assembleRelease --stacktrace --no-daemon
 
-      - name: Check that the APK is signed
+      - name: Verify APK signing certificate and that debugging is off
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
-          ls -l "$APK"
+          test -f "$APK"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --print-certs "$APK"
+          CERT=$("$BT/apksigner" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          echo "APK signer SHA-256: $CERT"
+          if [ "$CERT" != "$EXPECTED_SIGNER_SHA256" ]; then
+            echo "::error::The APK is not signed with the release key."
+            exit 1
+          fi
+          if "$BT/aapt2" dump badging "$APK" | grep -q "application-debuggable"; then
+            echo "::error::The APK is debuggable. Release builds must not be debuggable."
+            exit 1
+          fi
+          echo "APK signature and build checks passed."
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Prepare files, checksum and short notes
+        run: |
+          VERSION=$(sed -n 's/.*versionName *= *"\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/CallRecorder-$VERSION.apk"
+          (cd dist && sha256sum "CallRecorder-$VERSION.apk" > SHA256SUMS)
+          awk -v h="## $VERSION" '
+            index($0, h " ") == 1 || $0 == h {on=1; next}
+            on && /^## / {exit}
+            on {print}
+          ' CHANGELOG.md > dist/RELEASE_NOTES.md
+          if ! grep -q '[^[:space:]]' dist/RELEASE_NOTES.md; then
+            echo "Release-signed APK built from tag $GITHUB_REF_NAME." > dist/RELEASE_NOTES.md
+          fi
+          echo "CallRecorder $VERSION - SHA-256:" >> dist/RELEASE_NOTES.md
+          cat dist/SHA256SUMS >> dist/RELEASE_NOTES.md
+          ls -l dist
+
+      - name: Upload release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: call-recorder-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          name: release-files
+          path: dist/
           if-no-files-found: error
 
-      - name: Publish release
+  publish:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: dist
+
+      - name: Publish release (never overwrite)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(sed -n 's/.*versionName *= *"\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
-          TAG="v$VERSION"
-          ASSET="CallRecorder-$VERSION.apk"
-          cp app/build/outputs/apk/release/app-release.apk "$ASSET"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ASSET" --clobber
-          else
-            gh release create "$TAG" "$ASSET" --title "CallRecorder $VERSION" --notes "Release-signed APK built from commit $GITHUB_SHA."
+          TAG="$GITHUB_REF_NAME"
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::Tag $TAG does not match versionName $VERSION"
+            exit 1
           fi
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. A published release is never overwritten. Bump the version."
+            exit 1
+          fi
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
+            "dist/CallRecorder-$VERSION.apk" "dist/SHA256SUMS" \
+            --title "CallRecorder $VERSION" \
+            --notes-file dist/RELEASE_NOTES.md \
+            --verify-tag
 
       - name: Keep the last 5 releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release list --limit 100 --json tagName -q '.[].tagName' | tail -n +6 | while read -r TAG; do
-            echo "Deleting old release $TAG"
-            gh release delete "$TAG" --cleanup-tag --yes || true
+          gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName -q '.[].tagName' | tail -n +6 | while read -r OLD; do
+            if [ -n "$OLD" ] && [ "$OLD" != "$GITHUB_REF_NAME" ]; then
+              echo "Deleting old release $OLD"
+              gh release delete "$OLD" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+            fi
           done

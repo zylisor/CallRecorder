@@ -26,11 +26,14 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.content.pm.PackageManager
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
+import java.util.Locale
 
 /** A release on GitHub that is newer than this build. */
 data class UpdateInfo(
@@ -47,6 +50,20 @@ object Updates {
     private const val REPO = "zylisor/CallRecorder"
     private const val API = "https://api.github.com/repos/" + REPO + "/releases/latest"
     private const val UA = "CallRecorder-Android"
+
+    /**
+     * SHA-256 of the release signing certificate. The CI workflow checks the same value, and
+     * [verifyDownload] refuses any APK that is signed with another key.
+     */
+    const val RELEASE_CERT_SHA256 = "c129013a7900c18906896c5e9ceffec1bedb6e45554643ccdf905442b9abfb2a"
+
+    /** GitHub hosts the update files are allowed to come from. HTTPS only. */
+    private fun allowedUrl(url: String): Boolean {
+        val uri = Uri.parse(url)
+        if (uri.scheme != "https") return false
+        val host = (uri.host ?: "").lowercase(Locale.US)
+        return host == "github.com" || host == "api.github.com" || host.endsWith(".githubusercontent.com")
+    }
 
     fun current(ctx: Context): String = AppInfo.version(ctx)
 
@@ -105,6 +122,7 @@ object Updates {
     suspend fun download(ctx: Context, info: UpdateInfo, onProgress: (Int) -> Unit): File =
         withContext(Dispatchers.IO) {
             if (info.apkUrl.isBlank()) throw IOException("This release has no APK file")
+            if (!allowedUrl(info.apkUrl)) throw IOException("The update link is not a GitHub HTTPS link")
             val dir = File(ctx.cacheDir, "updates")
             dir.mkdirs()
             val out = File(dir, "CallRecorder-" + info.version + ".apk")
@@ -147,6 +165,38 @@ object Updates {
             }
         }
 
+    /**
+     * Checks a downloaded update before it is offered to the installer: it must be signed with the
+     * release key, be this app, and be a newer version. Returns "" when it is safe, or the reason.
+     */
+    fun verifyDownload(ctx: Context, info: UpdateInfo, file: File): String {
+        if (!file.exists() || file.length() < 1_000_000L) return "The downloaded file is too small."
+        val pm = ctx.packageManager
+        @Suppress("DEPRECATION")
+        val archive = pm.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+            ?: return "The downloaded file is not a valid app."
+        if (archive.packageName != ctx.packageName) return "The downloaded file is a different app."
+        val signers = archive.signingInfo?.apkContentsSigners
+        if (signers == null || signers.isEmpty()) return "The downloaded file has no signature."
+        var signedByUs = false
+        for (s in signers) {
+            val hex = MessageDigest.getInstance("SHA-256")
+                .digest(s.toByteArray())
+                .joinToString("") { String.format(Locale.US, "%02x", it) }
+            if (hex == RELEASE_CERT_SHA256) signedByUs = true
+        }
+        if (!signedByUs) return "The downloaded file is not signed with the release key. Update stopped."
+        val newCode = archive.longVersionCode
+        val curCode = try {
+            pm.getPackageInfo(ctx.packageName, 0).longVersionCode
+        } catch (e: Exception) {
+            return "Could not read the installed version."
+        }
+        if (newCode <= curCode) return "The downloaded file is not newer than the installed app."
+        if (archive.versionName != info.version) return "The downloaded version does not match."
+        return ""
+    }
+
     /** Opens the phone's install screen for the downloaded APK. */
     fun install(ctx: Context, file: File) {
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
@@ -158,6 +208,7 @@ object Updates {
 
     /** Opens the release page in the browser. */
     fun openPage(ctx: Context, info: UpdateInfo) {
+        if (!allowedUrl(info.pageUrl)) return
         try {
             val i = Intent(Intent.ACTION_VIEW, Uri.parse(info.pageUrl))
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -223,8 +274,15 @@ fun UpdateDialog(info: UpdateInfo, current: String, onLater: () -> Unit) {
                     scope.launch {
                         try {
                             val f = Updates.download(ctx, info) { p -> progress = p }
-                            Updates.install(ctx, f)
-                            onLater()
+                            val problem = Updates.verifyDownload(ctx, info, f)
+                            if (problem.isNotEmpty()) {
+                                try { f.delete() } catch (e: Exception) { }
+                                error = problem
+                                progress = null
+                            } else {
+                                Updates.install(ctx, f)
+                                onLater()
+                            }
                         } catch (e: Exception) {
                             AppLog.d(ctx, "Update download failed: " + e.message)
                             error = "Download failed. Check the internet and try again."

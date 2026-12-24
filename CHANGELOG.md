@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.9 - safer updates and release pipeline
+- An update is checked before it is installed: it must be signed with the release key, be this app,
+  and be a newer version. If not, the update stops and a message is shown.
+- Update files are only taken from GitHub over HTTPS.
+- Release builds now fail if the signing key is not set, instead of falling back to the debug key.
+
 ## 1.5.8 - new version popup at app start
 - When a new version is on GitHub, the popup "New version available" shows each time the app is
   opened. Buttons: "Update now" and "Cancel". Cancel does not hide it forever.

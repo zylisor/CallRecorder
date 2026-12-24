@@ -68,23 +68,29 @@ must be turned on again, and the connect port changes.
 After a phone restart, open the app once. Android 12 and newer block starting a microphone service
 from the background.
 
-## Build
+## Build and release
 
-GitHub Actions builds the APK on every push to `main` and publishes a release tagged
-`v<version>` with the asset `CallRecorder-<version>.apk`. The workflow keeps the newest 5 releases
-and deletes older ones.
+GitHub Actions builds a release only from a version tag `v<version>`. The tag must match
+`versionName` in `app/build.gradle.kts`. The workflow runs the tests, builds the release APK, checks
+that it is signed with the release key and not debuggable, then publishes it with a `SHA256SUMS`
+file and short notes. A release that already exists is never overwritten. The workflow keeps the
+newest 5 releases and deletes older ones.
 
-To build locally with Android Studio or Gradle:
+To build locally, you need JDK 17 and the release key (never commit it):
 
-    gradle assembleRelease
+    ./gradlew assembleRelease
 
-Without the release key secrets the build still works and falls back to the debug key.
+Without the release key and its passwords a release build fails. It never falls back to the debug
+key. The update check in the app verifies the release signing certificate before any download is
+installed.
 
 ## Folder structure
 
     CallRecorder/
-      .github/workflows/build.yml
+      .github/workflows/build.yml, .github/dependabot.yml
+      gradlew, gradlew.bat, gradle/wrapper/      (Gradle 8.9 wrapper)
       build.gradle.kts, settings.gradle.kts, gradle.properties, .gitignore
+      app/gradle.lockfile                        (locked dependency versions)
       README.md, CHANGELOG.md
       app/build.gradle.kts
       app/src/main/AndroidManifest.xml

@@ -3,6 +3,17 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Release builds are signed with the release key supplied by CI (base64 secret decoded to
+// app/release.keystore). The key never lives in the repo. A release build without the key and its
+// passwords fails; it never falls back to the debug key.
+val relStore: String? = System.getenv("RELEASE_STORE_FILE")
+val relPass: String? = System.getenv("RELEASE_STORE_PASSWORD")
+val relAlias: String? = System.getenv("RELEASE_KEY_ALIAS")
+val relKeyPass: String? = System.getenv("RELEASE_KEY_PASSWORD")
+fun releaseKeyFile() = relStore?.let { layout.projectDirectory.file(it).asFile }
+val haveReleaseKey: Boolean = !relStore.isNullOrBlank() && !relPass.isNullOrBlank() &&
+    !relAlias.isNullOrBlank() && !relKeyPass.isNullOrBlank() && releaseKeyFile()?.exists() == true
+
 android {
     namespace = "com.sakib.callrecorder"
     compileSdk = 35
@@ -11,28 +22,17 @@ android {
         applicationId = "com.sakib.callrecorder"
         minSdk = 29
         targetSdk = 35
-        versionCode = 33
-        versionName = "1.5.8"
+        versionCode = 34
+        versionName = "1.5.9"
     }
 
-    // Release builds are signed with a real key supplied by CI (base64 secret decoded to
-    // app/release.keystore). The key never lives in the repo. Without it the build still works and
-    // falls back to the debug key, so a fresh clone can build.
-    val relStore = System.getenv("RELEASE_STORE_FILE")
-
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
-        if (relStore != null && file(relStore).exists()) {
+        if (haveReleaseKey) {
             create("release") {
-                storeFile = file(relStore)
-                storePassword = System.getenv("RELEASE_STORE_PASSWORD")
-                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
-                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+                storeFile = releaseKeyFile()
+                storePassword = relPass
+                keyAlias = relAlias
+                keyPassword = relKeyPass
             }
         }
     }
@@ -40,7 +40,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -76,6 +76,30 @@ android {
             excludes += "/META-INF/LICENSE*"
             excludes += "/META-INF/NOTICE*"
         }
+    }
+}
+
+// A release build without the release key and its passwords fails here. It never falls back to the
+// debug key, and an unsigned APK is never produced for a release task.
+gradle.taskGraph.whenReady {
+    val wantsRelease = allTasks.any { t ->
+        val n = t.name
+        n == "assembleRelease" || n == "bundleRelease" ||
+            n == "packageRelease" || n == "signRelease"
+    }
+    if (wantsRelease && !haveReleaseKey) {
+        val missing = listOf(
+            "RELEASE_STORE_FILE" to relStore,
+            "RELEASE_STORE_PASSWORD" to relPass,
+            "RELEASE_KEY_ALIAS" to relAlias,
+            "RELEASE_KEY_PASSWORD" to relKeyPass
+        ).filter { it.second.isNullOrBlank() }.map { it.first }
+        val reason = if (missing.isNotEmpty()) {
+            "Missing: " + missing.joinToString(", ")
+        } else {
+            "The keystore file RELEASE_STORE_FILE does not exist."
+        }
+        throw GradleException("Release signing is not set up, so the release build is stopped. " + reason)
     }
 }
 
