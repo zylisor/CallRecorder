@@ -98,9 +98,7 @@ fun DiagScreen(onBack: () -> Unit) {
         GradientHeader(title = "Diagnostics", onBack = onBack)
         Column(modifier = Modifier.weight(1f).navigationBarsPadding().padding(16.dp)) {
             Text(
-                "Quality SILENT = nothing was captured. QUIET = very low level. " +
-                    "OK = sound was captured, but this app cannot tell whether BOTH sides are audible. " +
-                    "Always listen to the recording yourself.",
+                "SILENT = no sound, QUIET = low, OK = sound captured. Listen to check both sides.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

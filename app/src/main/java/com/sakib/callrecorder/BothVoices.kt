@@ -42,7 +42,7 @@ fun BothVoicesCard(onOpenAdb: () -> Unit) {
     val adbStatus = when {
         !adbOn -> "Off - method E is not used"
         AdbHub.isConnected() -> "On - connected to this phone's adb (method E)"
-        prefs.adbPort > 0 -> "Not connected - tap Connect in the ADB notification (or open the setup)"
+        prefs.adbPort > 0 -> "Not connected - tap Connect or open setup"
         else -> "Not set up yet - open the setup"
     }
 
@@ -83,13 +83,6 @@ fun BothVoicesCard(onOpenAdb: () -> Unit) {
                 AppState.adbTick++
             }
             RowDivider()
-            Text(
-                "With both on, the app uses Shizuku first, then its own adb connection. With both off " +
-                    "it records through the microphone like method A/B.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp)
-            )
             TextButton(onClick = onOpenAdb) { Text("In-app ADB setup and test") }
         }
     }

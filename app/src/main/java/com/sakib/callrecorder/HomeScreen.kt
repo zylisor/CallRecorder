@@ -94,7 +94,7 @@ fun HomeScreen(nav: (Screen) -> Unit) {
     // same place, so nothing is pushed down and no card comes back above the list.
     val liveWith = AppState.liveWith
     val subtitle = when {
-        !AppState.recording -> "Recorded automatically, kept on this phone"
+        !AppState.recording -> "Recorded automatically"
         liveWith.isBlank() -> "Recording"
         else -> "Recording - " + liveWith
     }
@@ -286,11 +286,7 @@ fun HomeScreen(nav: (Screen) -> Unit) {
             onDismissRequest = { showSetupAsk = false },
             title = { Text("Set up Call Recorder") },
             text = {
-                Text(
-                    "The set up is not finished, so calls are not being recorded yet. Open the settings " +
-                        "and finish the steps: the permissions, the accessibility service and the phone's " +
-                        "battery setting."
-                )
+                Text("The set up is not finished. Open settings and finish the steps.")
             },
             confirmButton = {
                 TextButton(onClick = {

@@ -145,21 +145,15 @@ fun HelpScreen(onBack: () -> Unit) {
                 .padding(16.dp)
         ) {
             val c = MaterialTheme.colorScheme.onBackground
-            Text("1. Finish the Setup guide once (Settings > Setup guide).", color = c)
+            Text("1. Finish the Setup guide once.", color = c)
             Spacer(Modifier.height(8.dp))
-            Text("2. The small dot under your profile picture stays green while the app is ready. " +
-                "Tap it while it is red to finish the set up. After a phone restart, open this app once.",
-                color = c)
+            Text("2. The dot under your profile picture is green when ready.", color = c)
             Spacer(Modifier.height(8.dp))
-            Text("3. Make or take a call. A notification shows 'Recording: name' while it records.", color = c)
+            Text("3. Make or take a call. The app records it.", color = c)
             Spacer(Modifier.height(8.dp))
-            Text("4. Tap a recording to play, share, rename or delete it. Tap the star to keep it as a favourite.", color = c)
+            Text("4. Tap a recording to play it. Use its menu for more.", color = c)
             Spacer(Modifier.height(8.dp))
-            Text("5. If the other person is silent or very quiet, turn on speakerphone " +
-                "(Settings > Advanced > Speakerphone automatically) and check Diagnostics.", color = c)
-            Spacer(Modifier.height(16.dp))
-            Text("Android 10 and newer do not let normal apps record the other side of a call directly. " +
-                "Results depend on your phone.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("5. If the other side is quiet, turn on speakerphone (Settings > Advanced).", color = c)
         }
     }
 }

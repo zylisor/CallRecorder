@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.5 - less text on the screens
+- Shortened the extra description text on every screen to 1-2 lines, or removed it: Settings,
+  Both voices, My Profile, How to use, Setup guide steps, the Diagnostics legend, the Home header
+  line and popup dialogs.
+- The ADB setup screen and guide, and Setup guide step 9 (Shizuku) and step 10 (in-app ADB) are
+  kept in full.
+
 ## 1.5.4 - Home header, ADB notification flow, scroll memory
 - Home: the tick button that started selection mode is removed. Long-press a recording or use its
   menu > Select to select recordings.

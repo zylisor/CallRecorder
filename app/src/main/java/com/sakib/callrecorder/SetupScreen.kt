@@ -61,15 +61,8 @@ fun SetupScreen(onBack: () -> Unit, onOpenAdb: () -> Unit = {}) {
                 .navigationBarsPadding()
                 .padding(16.dp)
         ) {
-            Text(
-                "Go through the steps from top to bottom. You can come back to this screen at any time.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(8.dp))
-
             Step("1. Microphone and phone permission", if (coreOk) "Done" else "Not done", coreOk,
-                "Needed to record and to see when a call starts and ends.") {
+                "To record and detect calls.") {
                 if (coreOk) GrantedLabel() else Button(onClick = {
                     launcher.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_PHONE_STATE))
                 }) { Text("Allow") }
@@ -85,9 +78,7 @@ fun SetupScreen(onBack: () -> Unit, onOpenAdb: () -> Unit = {}) {
             }
 
             Step("3. Names and call log (needed to cut the ringing)", if (namesOk) "Done" else "Not done", namesOk,
-                "Outgoing calls are recorded from dialling. After the call the app reads the call log to find out " +
-                    "when the other person answered and cuts the ringing off. It also shows the name of the person " +
-                    "you talked to and fills in their number. Also needed for 'Who to record' lists.") {
+                "Shows names and cuts the ringing after a call.") {
                 if (namesOk) GrantedLabel() else OutlinedButton(onClick = {
                     launcher.launch(
                         arrayOf(
@@ -99,25 +90,19 @@ fun SetupScreen(onBack: () -> Unit, onOpenAdb: () -> Unit = {}) {
             }
 
             Step("4. Allow restricted settings (Android 13 and newer)", "", null,
-                "Apps installed from a file are blocked from turning on Accessibility until you allow it.\n" +
-                    "Tap the button. On the App info page tap the three dots at the top right, then tap " +
-                    "'Allow restricted settings'. If you do not see the three dots, try step 5 first: " +
-                    "tap the service, read the message, press OK, then come back here.") {
+                "Tap the button, open the three dots and tap 'Allow restricted settings'.") {
                 Button(onClick = { Intents.open(ctx, Intents.appInfo(ctx), false) }) { Text("Open App info") }
             }
 
             Step("5. Turn on the accessibility service (needed for sound)", if (accOk) "Done" else "Not done", accOk,
-                "While a call is running Android mutes the microphone for normal apps, so without this " +
-                    "step a call is saved but contains no sound. Tap the button, find 'Call Recorder' " +
-                    "(it may be under 'Downloaded apps' or 'Installed services'), switch it ON and confirm. " +
-                    "It does not read your screen.") {
+                "Without it, recordings have no sound. Turn on 'Call Recorder' in the list.") {
                 Button(onClick = { Intents.open(ctx, Intents.accessibilitySettings(), false) }) {
                     Text(if (accOk) "Accessibility settings" else "Open Accessibility")
                 }
             }
 
             Step("6. Battery: No restrictions", if (batteryOk) "Done" else "Not done", batteryOk,
-                "Stops Android from killing the recorder. On Xiaomi also set 'No restrictions' on the Xiaomi page.") {
+                "Stops Android from killing the recorder.") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (batteryOk) GrantedLabel()
                     else Button(onClick = { Intents.open(ctx, Intents.ignoreBattery(ctx)) }) { Text("Allow") }
@@ -126,14 +111,12 @@ fun SetupScreen(onBack: () -> Unit, onOpenAdb: () -> Unit = {}) {
             }
 
             Step("7. Xiaomi: Autostart ON", "", null,
-                "Tap the button, find 'Call Recorder' and switch Autostart ON. " +
-                    "If the page does not open, go to Settings > Apps > Manage apps > Call Recorder > Autostart.") {
+                "Turn Autostart ON for Call Recorder.") {
                 Button(onClick = { Intents.open(ctx, Intents.xiaomiAutostart()) }) { Text("Open Autostart") }
             }
 
             Step("8. Xiaomi: lock the app in Recents", "", null,
-                "Open the Recents screen, touch and hold the Call Recorder card (or tap the small menu on it) and " +
-                    "choose the lock icon. This is done by hand. The app cannot do it for you.") {}
+                "Touch and hold the Call Recorder card in Recents and tap the lock.") {}
 
             @Suppress("UNUSED_VARIABLE") val shTick = AppState.shizukuTick
             val shInstalled = ShizukuHub.isInstalled(ctx)
@@ -211,10 +194,7 @@ fun SetupScreen(onBack: () -> Unit, onOpenAdb: () -> Unit = {}) {
             }
 
             Step("11. Finish", "", null,
-                "Starts the recorder. Android also starts a small hidden status entry for it, which you " +
-                    "will not see. After a phone restart, open this app once so Android allows the " +
-                    "microphone service to start. Recordings only have sound when step 5 is done, and " +
-                    "turn on Settings > Speakerphone auto-on so the other side is heard too.") {
+                "Starts the recorder. After a phone restart, open the app once.") {
                 Button(onClick = {
                     val p = Prefs(ctx)
                     p.setupDone = true

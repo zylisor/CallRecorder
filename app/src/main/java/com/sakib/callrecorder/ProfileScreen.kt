@@ -105,13 +105,7 @@ fun ProfileScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center
                 )
-                Text(
-                    "Tap the photo to change it",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
                 Button(onClick = {
                     draft = name
                     editing = true
@@ -122,13 +116,12 @@ fun ProfileScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
 
             SectionTitle("Profile")
             SettingsCard {
-                LinkRow("Change profile photo",
-                    if (photo == null) "Pick a picture from this phone" else "Pick a different picture") {
+                LinkRow("Change profile photo", "Pick a picture") {
                     pickPhoto.launch("image/*")
                 }
                 if (photo != null) {
                     RowDivider()
-                    LinkRow("Remove photo", "Go back to the default picture") {
+                    LinkRow("Remove photo", "") {
                         Profile.clear(ctx)
                         Toast.makeText(ctx, "Photo removed", Toast.LENGTH_SHORT).show()
                     }
@@ -142,8 +135,7 @@ fun ProfileScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
 
             SectionTitle("Settings")
             SettingsCard {
-                LinkRow("Open settings",
-                    "Recording, who to record, folder, appearance, app lock, both voices, advanced") {
+                LinkRow("Open settings", "Recording, appearance, lock and more") {
                     nav(Screen.SETTINGS)
                 }
             }
@@ -167,12 +159,6 @@ fun ProfileScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
             title = { Text("Your name") },
             text = {
                 Column {
-                    Text(
-                        "Shown on this screen only. It is not sent anywhere.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { v -> draft = v.take(40) },

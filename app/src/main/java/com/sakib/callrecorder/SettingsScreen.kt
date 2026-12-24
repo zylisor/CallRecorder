@@ -115,7 +115,7 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                     who = "all"; prefs.whoMode = "all"
                 }
                 RowDivider()
-                RadioRow("Record unknown calls", "Only numbers that are not in your contacts (needs Contacts permission)", who == "unknown") {
+                RadioRow("Record unknown calls", "Numbers not in your contacts", who == "unknown") {
                     who = "unknown"; prefs.whoMode = "unknown"
                 }
                 RowDivider()
@@ -137,21 +137,11 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                     }
                 }
             }
-            Text(
-                "Note: Android 10 and newer often hide the number of outgoing calls while the call is starting. " +
-                    "The app then reads it from the call log after the call. For 'Selected contacts', " +
-                    "a call whose number is still unknown is not recorded.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 6.dp)
-            )
-
             SectionTitle("Recording folder")
             SettingsCard {
                 LinkRow("Where recordings are saved", folderName) { pickFolder.launch(null) }
                 RowDivider()
-                LinkRow("Copy the existing recordings there",
-                    "Copies the calls recorded so far into the folder") {
+                LinkRow("Copy the existing recordings there", "Copy older calls into the folder") {
                     if (StorageFolder.isSet(ctx)) {
                         StorageFolder.exportAllInBackground(ctx)
                         Toast.makeText(ctx, "Copying in the background", Toast.LENGTH_SHORT).show()
@@ -194,13 +184,6 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                     }
                 )
             }
-            Text(
-                "The colour changes the header, buttons, tabs and highlights on every screen.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 6.dp)
-            )
-
             SectionTitle("App icon")
             SettingsCard {
                 CardLabel("Icon colour")
@@ -213,19 +196,11 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                             IconSwitch.apply(ctx, id)
                             Toast.makeText(
                                 ctx,
-                                "Icon changed to " + IconSwitch.label(id).lowercase() +
-                                    ". If the app closes, open it again.",
+                                "Icon changed. If the app closes, open it again.",
                                 Toast.LENGTH_LONG
                             ).show()
                         }
                     }
-                )
-                Text(
-                    "Same icon, another colour. The launcher can take a few seconds to show it, and " +
-                        "some launchers keep the old one until the phone is restarted.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
                 )
             }
 
@@ -257,50 +232,43 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
             SettingsCard {
                 CardLabel("Recording method")
                 RadioRow("Auto (recommended)",
-                    "Shizuku (both voices) first, then the app's own adb connection (method E), then Accessibility, then the microphone. Root is tried last, only if found.",
+                    "Shizuku, then ADB, then Accessibility, then microphone",
                     strategy == Strategy.AUTO) { strategy = Strategy.AUTO; prefs.strategy = Strategy.AUTO }
                 RadioRow("D: Shizuku (both voices)",
-                    "Records the call's internal audio: your voice and the other person, no loud speaker. " +
-                        "Needs Shizuku running (Setup guide step 9). If it is not running, the normal method is used.",
+                    "Internal call audio. Needs Shizuku (Setup step 9)",
                     strategy == Strategy.SHIZUKU) { strategy = Strategy.SHIZUKU; prefs.strategy = Strategy.SHIZUKU }
                 RadioRow("A: Accessibility-assisted",
-                    "Needs the Call Recorder accessibility service turned on.",
+                    "Needs the accessibility service on",
                     strategy == Strategy.ACCESSIBILITY) { strategy = Strategy.ACCESSIBILITY; prefs.strategy = Strategy.ACCESSIBILITY }
                 RadioRow("B: Microphone only",
-                    "Best available microphone source. Usually needs speakerphone to hear the other person.",
+                    "Uses the microphone. Speakerphone helps",
                     strategy == Strategy.MIC) { strategy = Strategy.MIC; prefs.strategy = Strategy.MIC }
                 RadioRow("C: Root",
-                    "Only for rooted phones. Experimental and untested.",
+                    "For rooted phones only",
                     strategy == Strategy.ROOT) { strategy = Strategy.ROOT; prefs.strategy = Strategy.ROOT }
                 RadioRow("E: In-app ADB (both voices, no Shizuku app)",
-                    "Same internal call audio as D, but the app starts the recorder itself through its " +
-                        "own adb connection. No Shizuku app needed; needs Wireless debugging on " +
-                        "(Setup guide step 10). Shizuku is still used first in Auto.",
+                    "Internal call audio without Shizuku (Setup step 10)",
                     strategy == Strategy.ADB) { strategy = Strategy.ADB; prefs.strategy = Strategy.ADB }
                 RowDivider()
                 LinkRow("In-app ADB setup",
-                    if (AdbHub.isConnected()) "Connected to this phone's adb" else "Pair and connect the app to this phone") {
+                    if (AdbHub.isConnected()) "Connected" else "Pair and connect") {
                     nav(Screen.ADB)
                 }
                 RowDivider()
                 SwitchRow("Speakerphone automatically",
-                    "Android does not let this app record the call's internal sound, so the other " +
-                        "person is only heard through the loud speaker. Keep this on to record both " +
-                        "sides. It also turns the call volume up while recording. On Android 12 and newer the phone app may " +
-                        "refuse this; then tap the loud-speaker button on the call screen yourself.", speaker) {
+                    "Turns the loud speaker on during the call", speaker) {
                     speaker = it
                     prefs.speakerAuto = it
                 }
                 RowDivider()
                 SwitchRow("Cut the ringing from outgoing calls",
-                    "An outgoing call is recorded from dialling, then the ringing is cut off after the call " +
-                        "using the talk time in your call log. Needs the call log permission (Setup step 3).", trim) {
+                    "Removes the ringing after the call", trim) {
                     trim = it
                     prefs.trimRing = it
                 }
                 RowDivider()
                 SwitchRow("Delete outgoing calls nobody answered",
-                    "If the other person never picked up, the recording would only be ringing, so it is removed.", dropUn) {
+                    "Removes calls nobody picked up", dropUn) {
                     dropUn = it
                     prefs.dropUnanswered = it
                 }
@@ -319,11 +287,11 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
 
             SectionTitle("Help and tools")
             SettingsCard {
-                LinkRow("Setup guide", "Permissions and Xiaomi settings, step by step") { nav(Screen.SETUP) }
+                LinkRow("Setup guide", "Permissions and Xiaomi settings") { nav(Screen.SETUP) }
                 RowDivider()
-                LinkRow("Diagnostics", "Which method was used, and whether a recording was silent") { nav(Screen.DIAG) }
+                LinkRow("Diagnostics", "Method used and sound quality") { nav(Screen.DIAG) }
                 RowDivider()
-                LinkRow("How to use", "Set it up once and every call is saved for you") { nav(Screen.HELP) }
+                LinkRow("How to use", "Quick steps") { nav(Screen.HELP) }
                 RowDivider()
                 LinkRow("Privacy", "Everything stays on this phone") { showPrivacy = true }
             }
@@ -349,12 +317,9 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
             onDismissRequest = { showPrivacy = false },
             title = { Text("Privacy") },
             text = {
-                Text("This app sends nothing anywhere: no server, no account, no analytics. It asks for " +
-                    "the internet permission for two things only: to reach this phone's own adb daemon " +
-                    "on 127.0.0.1 for recording method E, and to ask GitHub for the latest version " +
-                    "number of the app (an update check; nothing about you is sent). Recordings, names " +
-                    "and settings stay on this phone. Contact names are read only to show who you " +
-                    "talked to. Nothing is uploaded or shared unless you tap Share yourself.")
+                Text("Nothing leaves this phone. The internet permission is used only for this " +
+                    "phone's own adb (127.0.0.1) and the update check on GitHub. Recordings, names " +
+                    "and settings stay here.")
             },
             confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("OK") } }
         )
