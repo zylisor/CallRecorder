@@ -135,7 +135,7 @@ fun ProfileScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
 
             SectionTitle("Settings")
             SettingsCard {
-                LinkRow("Open settings", "Recording, appearance, lock and more") {
+                LinkRow("Open settings", "Recording, appearance and more") {
                     nav(Screen.SETTINGS)
                 }
             }

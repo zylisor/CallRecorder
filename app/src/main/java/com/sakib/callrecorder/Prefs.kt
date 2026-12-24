@@ -37,18 +37,6 @@ class Prefs(ctx: Context) {
         get() = sp.getString("iconVariant", "pink") ?: "pink"
         set(v) { sp.edit().putString("iconVariant", v).apply() }
 
-    var lockEnabled: Boolean
-        get() = sp.getBoolean("lockEnabled", false)
-        set(v) { sp.edit().putBoolean("lockEnabled", v).apply() }
-
-    var pinSalt: String
-        get() = sp.getString("pinSalt", "") ?: ""
-        set(v) { sp.edit().putString("pinSalt", v).apply() }
-
-    var pinHash: String
-        get() = sp.getString("pinHash", "") ?: ""
-        set(v) { sp.edit().putString("pinHash", v).apply() }
-
     var strategy: String
         get() = sp.getString("strategy", Strategy.AUTO) ?: Strategy.AUTO
         set(v) { sp.edit().putString("strategy", v).apply() }

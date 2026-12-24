@@ -38,13 +38,11 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
     var theme by remember { mutableStateOf(prefs.theme) }
     var accent by remember { mutableStateOf(prefs.accent) }
     var icon by remember { mutableStateOf(prefs.iconVariant) }
-    var lockOn by remember { mutableStateOf(prefs.lockEnabled) }
     var strategy by remember { mutableStateOf(prefs.strategy) }
     var speaker by remember { mutableStateOf(prefs.speakerAuto) }
     var trim by remember { mutableStateOf(prefs.trimRing) }
     var dropUn by remember { mutableStateOf(prefs.dropUnanswered) }
     var days by remember { mutableIntStateOf(prefs.autoDeleteDays) }
-    var showPin by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
     var folderName by remember { mutableStateOf(StorageFolder.describe(ctx)) }
     val scope = rememberCoroutineScope()
@@ -204,27 +202,6 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                 )
             }
 
-            SectionTitle("App lock")
-            SettingsCard {
-                SwitchRow("App lock", "Ask for a PIN when the app is opened", lockOn) { on ->
-                    if (on) {
-                        if (prefs.pinHash.isEmpty()) {
-                            showPin = true
-                        } else {
-                            prefs.lockEnabled = true
-                            lockOn = true
-                        }
-                    } else {
-                        prefs.lockEnabled = false
-                        lockOn = false
-                    }
-                }
-                if (lockOn) {
-                    RowDivider()
-                    LinkRow("Change PIN", "Choose a new 4 to 6 digit PIN") { showPin = true }
-                }
-            }
-
             SectionTitle("Both voices (internal call audio)")
             BothVoicesCard(onOpenAdb = { nav(Screen.ADB) })
 
@@ -297,19 +274,6 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(24.dp))
         }
-    }
-
-    if (showPin) {
-        PinSetupDialog(
-            onDone = { pin ->
-                Pin.set(ctx, pin)
-                prefs.lockEnabled = true
-                lockOn = true
-                showPin = false
-                Toast.makeText(ctx, "PIN saved", Toast.LENGTH_SHORT).show()
-            },
-            onCancel = { showPin = false }
-        )
     }
 
     if (showPrivacy) {

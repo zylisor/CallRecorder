@@ -3,7 +3,6 @@ package com.sakib.callrecorder
 import android.Manifest
 import android.content.Intent
 import android.os.Bundle
-import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -32,8 +31,6 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_ADB = "open_adb"
     }
 
-    private var stoppedAt = 0L
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -47,8 +44,6 @@ class MainActivity : ComponentActivity() {
         if (prefs.iconVariant != "pink" && !IconSwitch.isEnabled(this, prefs.iconVariant)) {
             IconSwitch.apply(this, prefs.iconVariant)
         }
-        // Only lock on a fresh start, not when the screen is recreated (for example on rotation).
-        AppState.locked = prefs.lockEnabled && prefs.pinHash.isNotEmpty() && !AppState.unlocked
         autoStartMonitoring()
         // Deleting old recordings reads the index and removes files, so it runs off the main thread.
         val autoDays = prefs.autoDeleteDays
@@ -67,26 +62,10 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     Box(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
-                        if (AppState.locked) LockScreen() else AppRoot()
+                        AppRoot()
                     }
                 }
             }
-        }
-    }
-
-    override fun onStop() {
-        super.onStop()
-        stoppedAt = SystemClock.elapsedRealtime()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        val prefs = Prefs(this)
-        if (stoppedAt > 0L && prefs.lockEnabled && prefs.pinHash.isNotEmpty() &&
-            SystemClock.elapsedRealtime() - stoppedAt > 30_000L
-        ) {
-            AppState.locked = true
-            AppState.unlocked = false
         }
     }
 

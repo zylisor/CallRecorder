@@ -90,6 +90,15 @@ fun HomeScreen(nav: (Screen) -> Unit) {
     val pickedRecs = shown.filter { it.id in picked }
     val pickedFiles = pickedRecs.map { store.fileFor(it.id) }.filter { it.exists() }
 
+    // The first recording in the list is picked for the small player by default, so one tap on play
+    // starts it. Playback does not start by itself.
+    LaunchedEffect(shown.map { it.id }) {
+        val cur = Player.current
+        if (shown.isNotEmpty() && (cur == null || shown.none { it.id == cur.id })) {
+            Player.select(shown, 0, store)
+        }
+    }
+
     // While a call is being recorded the header says so in its subtitle line: still one line in the
     // same place, so nothing is pushed down and no card comes back above the list.
     val liveWith = AppState.liveWith
@@ -205,8 +214,8 @@ fun HomeScreen(nav: (Screen) -> Unit) {
                                 AppState.recordingsTick++
                             },
                             onPlay = {
-                                if (Player.playingId == rec.id) {
-                                    if (Player.isPlaying) Player.pause() else Player.resume()
+                                if (Player.current?.id == rec.id) {
+                                    Player.startOrResume()
                                 } else {
                                     // Play it in the small player at the top of this screen.
                                     Player.playQueue(shown, shown.indexOf(rec), store)
@@ -250,7 +259,7 @@ fun HomeScreen(nav: (Screen) -> Unit) {
             text = { Text("This cannot be undone.") },
             confirmButton = {
                 TextButton(onClick = {
-                    if (Player.playingId == r.id) Player.release()
+                    if (Player.current?.id == r.id) Player.release()
                     store.delete(r.id)
                     toDelete = null
                     AppState.recordingsTick++
@@ -268,7 +277,7 @@ fun HomeScreen(nav: (Screen) -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     for (r in pickedRecs) {
-                        if (Player.playingId == r.id) Player.release()
+                        if (Player.current?.id == r.id) Player.release()
                         store.delete(r.id)
                     }
                     askDeleteMany = false
@@ -397,7 +406,7 @@ private fun MiniPlayerStrip() {
             }
             MiniPlayerButton(Ico.PREV, Player.hasPrev, 16.dp) { Player.prev() }
             MiniPlayerButton(if (Player.isPlaying) Ico.PAUSE else Ico.PLAY, true, 18.dp) {
-                if (Player.isPlaying) Player.pause() else Player.resume()
+                Player.startOrResume()
             }
             MiniPlayerButton(Ico.NEXT, Player.hasNext, 16.dp) { Player.next() }
         }

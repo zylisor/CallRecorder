@@ -40,6 +40,29 @@ object Player {
         playAt(at.coerceIn(0, list.lastIndex))
     }
 
+    /**
+     * Picks the call at [at] without playing it. The small player then shows it, so one tap on play
+     * starts it.
+     */
+    fun select(list: List<Rec>, at: Int, s: RecordingStore) {
+        if (list.isEmpty()) return
+        stopCurrent()
+        dir = s.dir
+        queue = list
+        index = at.coerceIn(0, list.lastIndex)
+    }
+
+    /** Play button for the picked call: starts it, pauses it or carries on. */
+    fun startOrResume() {
+        if (playingId == null) {
+            if (index >= 0) playAt(index)
+        } else if (isPlaying) {
+            pause()
+        } else {
+            resume()
+        }
+    }
+
     fun playAt(i: Int) {
         val rec = queue.getOrNull(i) ?: return
         val d = dir ?: return

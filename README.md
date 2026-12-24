@@ -4,8 +4,8 @@ A personal Android call recorder. Not for the Play Store. No cloud, no account, 
 All recordings stay on your phone.
 
 The app records calls automatically, shows them in a list with the caller's name, and plays them
-inside the app. It has a dark and a white theme, six accent colours, a PIN app lock, favourites,
-search, sharing, auto-delete, and an optional folder where a copy of every recording is saved.
+inside the app. It has a dark and a white theme, six accent colours, favourites, search, sharing,
+auto-delete, and an optional folder where a copy of every recording is saved.
 
 Legal note: recording a call without the other person's consent is illegal in some places.
 This app is for your own personal use. You are responsible for following your local law.

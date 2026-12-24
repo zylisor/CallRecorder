@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.7 - no app lock, first recording ready to play
+- Removed the app lock: no PIN, no lock screen. The app opens straight to the list.
+- The newest recording is picked for the small player by default. The small player shows it, and one
+  tap on play starts it.
+
 ## 1.5.6 - audit fixes
 - Fixed: starting a call in method E (in-app ADB) did all its adb work on the main thread: the live
   check, putting the helper on the phone and waiting up to 1.5 s for it. That work now runs on a

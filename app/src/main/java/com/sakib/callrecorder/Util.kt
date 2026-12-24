@@ -10,8 +10,6 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import java.io.File
-import java.security.MessageDigest
-import java.util.UUID
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -205,22 +203,3 @@ object Fmt {
     }
 }
 
-object Pin {
-    private fun hash(salt: String, pin: String): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        return md.digest((salt + pin).toByteArray()).joinToString("") { String.format("%02x", it) }
-    }
-
-    fun set(ctx: Context, pin: String) {
-        val p = Prefs(ctx)
-        val salt = UUID.randomUUID().toString()
-        p.pinSalt = salt
-        p.pinHash = hash(salt, pin)
-    }
-
-    fun check(ctx: Context, pin: String): Boolean {
-        val p = Prefs(ctx)
-        if (p.pinHash.isEmpty()) return true
-        return hash(p.pinSalt, pin) == p.pinHash
-    }
-}
