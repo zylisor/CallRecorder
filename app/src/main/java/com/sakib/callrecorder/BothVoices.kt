@@ -1,7 +1,11 @@
 package com.sakib.callrecorder
 
+import android.Manifest
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -30,8 +34,18 @@ fun BothVoicesCard(onOpenAdb: () -> Unit) {
     // Reading these ticks makes the card re-check the status when either side changes.
     @Suppress("UNUSED_VARIABLE") val shTick = AppState.shizukuTick
     @Suppress("UNUSED_VARIABLE") val adbTick = AppState.adbTick
+    @Suppress("UNUSED_VARIABLE") val resume = AppState.resumeTick
     var shizukuOn by remember { mutableStateOf(prefs.shizukuEnabled) }
     var adbOn by remember { mutableStateOf(prefs.adbEnabled) }
+    // If the user says no to the permission dialog, send them to the app's notification settings.
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted && Build.VERSION.SDK_INT >= 33) {
+            Intents.open(ctx, Intents.notificationSettings(ctx), false)
+        }
+        AdbNotif.refresh(ctx.applicationContext)
+        AppState.adbTick++
+    }
+    val notifsOk = Notifs.canPostAdb(ctx)
 
     val shizukuStatus = when {
         !shizukuOn -> "Off - method D is not used"
@@ -43,6 +57,7 @@ fun BothVoicesCard(onOpenAdb: () -> Unit) {
     }
     val adbStatus = when {
         !adbOn -> "Off - method E is not used"
+        !notifsOk -> "Notifications are blocked - allow them to see the pairing steps"
         AdbHub.isConnected() -> "On - connected to this phone's adb (method E)"
         prefs.adbPort > 0 -> "Not connected - tap Connect or open setup"
         else -> "Not set up yet - open the setup"
@@ -66,6 +81,13 @@ fun BothVoicesCard(onOpenAdb: () -> Unit) {
                 adbOn = on
                 prefs.adbEnabled = on
                 if (on) {
+                    // Android 13 and newer drop notifications until the user allows them. Ask now,
+                    // because the pairing steps are shown in the "ADB connection" notification.
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                        !Perm.has(ctx, Manifest.permission.POST_NOTIFICATIONS)
+                    ) {
+                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                     // Start the notification flow from its first step (pairing port).
                     AdbNotif.resetFlow()
                     val port = prefs.adbPort
@@ -88,6 +110,27 @@ fun BothVoicesCard(onOpenAdb: () -> Unit) {
                 }
                 AdbNotif.refresh(ctx.applicationContext)
                 AppState.adbTick++
+            }
+            if (adbOn && !notifsOk) {
+                RowDivider()
+                Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp)) {
+                    Text(
+                        "Android blocks this app's notifications, so the 'ADB connection' " +
+                            "notification (the pairing steps) cannot show. Allow notifications " +
+                            "to get them in the notification center.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(onClick = {
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            !Perm.has(ctx, Manifest.permission.POST_NOTIFICATIONS)
+                        ) {
+                            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            Intents.open(ctx, Intents.notificationSettings(ctx), false)
+                        }
+                    }) { Text("Allow notifications") }
+                }
             }
             RowDivider()
             TextButton(onClick = onOpenAdb) { Text("In-app ADB setup and test") }

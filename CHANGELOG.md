@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.11 - ADB pairing notification on Android 13+, reliable update check
+- Fixed: on Android 13 and newer (for example Android 15) the "ADB connection" notification did
+  not show, so the pairing steps were missing. The app now asks for the notification permission
+  when you turn on in-app ADB (method E). If notifications are still blocked, Settings and the
+  ADB screen show a warning with an "Allow notifications" button.
+- Fixed: "Check for updates" often said "Could not check. Check the internet and try again." even
+  with a good internet connection. The update check now retries a few times with a fresh
+  connection and longer timeouts, then uses the public GitHub release page if the GitHub API is
+  slow or refuses. The APK download also retries.
+
 ## 1.5.10 - safer updates and release pipeline
 - An update is checked before it is installed: it must be signed with the release key, be this app,
   and be a newer version. If not, the update stops and a message is shown.

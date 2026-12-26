@@ -64,7 +64,7 @@ fun SettingsScreen(nav: (Screen) -> Unit, onBack: () -> Unit) {
                 }
             } catch (e: Exception) {
                 AppLog.d(ctx, "Update check failed: " + e.message)
-                updateStatus = "Could not check. Check the internet and try again."
+                updateStatus = "Could not reach GitHub. Check the internet and try again."
             } finally {
                 checking = false
             }

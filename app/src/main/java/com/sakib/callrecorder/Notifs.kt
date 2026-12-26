@@ -1,11 +1,13 @@
 package com.sakib.callrecorder
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.app.NotificationCompat
 
 object Notifs {
@@ -48,6 +50,20 @@ object Notifs {
         // Android notification settings do not show three entries for one thing.
         nm.deleteNotificationChannel("status")
         nm.deleteNotificationChannel("status_silent")
+    }
+
+    /**
+     * True when the app is allowed to show the "ADB connection" notification. Android 13 and newer
+     * ask the user first; without that permission the notification is silently dropped.
+     */
+    fun canPostAdb(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= 33 && !Perm.has(ctx, Manifest.permission.POST_NOTIFICATIONS)) {
+            return false
+        }
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (!nm.areNotificationsEnabled()) return false
+        val ch = nm.getNotificationChannel(CH_ADB)
+        return ch == null || ch.importance != NotificationManager.IMPORTANCE_NONE
     }
 
     private fun openAppIntent(ctx: Context): PendingIntent {

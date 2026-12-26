@@ -49,6 +49,8 @@ data class UpdateInfo(
 object Updates {
     private const val REPO = "zylisor/CallRecorder"
     private const val API = "https://api.github.com/repos/" + REPO + "/releases/latest"
+    private const val PAGE = "https://github.com/" + REPO + "/releases/latest"
+    private const val DOWNLOAD_BASE = "https://github.com/" + REPO + "/releases/download/"
     private const val UA = "CallRecorder-Android"
 
     /**
@@ -80,13 +82,43 @@ object Updates {
     }
 
     /**
-     * Returns the newer release, or null when this build is already the latest. Throws when the
-     * phone is offline or GitHub cannot be reached.
+     * Returns the newer release, or null when this build is already the latest.
+     *
+     * The GitHub API can fail once on a mobile network (slow DNS, a dropped connection, or a rate
+     * limit shared by many phones behind one carrier address). So the check tries the API a few
+     * times with a fresh connection, then falls back to the public release page, which redirects
+     * to the newest tag. Throws only when every path fails.
      */
     suspend fun check(ctx: Context): UpdateInfo? = withContext(Dispatchers.IO) {
+        var last: Exception? = null
+        for (attempt in 1..3) {
+            try {
+                return@withContext checkApi(ctx)
+            } catch (e: Exception) {
+                last = e
+                AppLog.d(ctx, "Update check attempt " + attempt + " failed: " + e.message)
+                if (attempt < 3) {
+                    try { Thread.sleep(700L * attempt) } catch (t: InterruptedException) { }
+                }
+            }
+        }
+        try {
+            return@withContext checkPage(ctx)
+        } catch (e: Exception) {
+            AppLog.d(ctx, "Update page check failed: " + e.message)
+            throw last ?: e
+        }
+    }
+
+    /** First path: the GitHub releases API. Gives the release notes too. */
+    private fun checkApi(ctx: Context): UpdateInfo? {
         val c = URL(API).openConnection() as HttpURLConnection
-        c.connectTimeout = 10_000
-        c.readTimeout = 15_000
+        c.connectTimeout = 15_000
+        c.readTimeout = 20_000
+        c.useCaches = false
+        // A fresh connection per attempt: a reused connection that the network already dropped
+        // fails at once and is a common cause of a one-off "could not check".
+        c.setRequestProperty("Connection", "close")
         c.setRequestProperty("Accept", "application/vnd.github+json")
         c.setRequestProperty("User-Agent", UA)
         try {
@@ -95,7 +127,7 @@ object Updates {
             val body = c.inputStream.bufferedReader().use { it.readText() }
             val json = JSONObject(body)
             val tag = json.optString("tag_name").trim().removePrefix("v")
-            if (tag.isBlank() || !isNewer(tag, current(ctx))) return@withContext null
+            if (tag.isBlank() || !isNewer(tag, current(ctx))) return null
             val assets = json.optJSONArray("assets")
             var apk = ""
             if (assets != null) {
@@ -107,11 +139,56 @@ object Updates {
                     }
                 }
             }
-            UpdateInfo(
+            return UpdateInfo(
                 version = tag,
                 notes = json.optString("body").trim(),
                 apkUrl = apk,
                 pageUrl = json.optString("html_url")
+            )
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /**
+     * Second path: the public release page. It redirects to /releases/tag/<tag>, so no API rate
+     * limit applies. The APK name is fixed by the release workflow, so the file link is known from
+     * the tag alone. Notes are empty on this path.
+     */
+    private fun checkPage(ctx: Context): UpdateInfo? {
+        val c = URL(PAGE).openConnection() as HttpURLConnection
+        c.connectTimeout = 15_000
+        c.readTimeout = 20_000
+        c.useCaches = false
+        c.instanceFollowRedirects = false
+        c.setRequestProperty("Connection", "close")
+        c.setRequestProperty("User-Agent", UA)
+        try {
+            val code = c.responseCode
+            var loc = c.getHeaderField("Location") ?: ""
+            if (code == 200 && loc.isBlank()) {
+                // A proxy on the network followed the redirect itself; read the tag from the page.
+                val body = try {
+                    c.inputStream.bufferedReader().use { it.readText() }
+                } catch (t: Exception) {
+                    ""
+                }
+                val m = Regex("/releases/tag/v?[0-9][0-9A-Za-z._-]*").find(body)
+                if (m != null) loc = m.value
+            } else if (code != 301 && code != 302 && code != 303 && code != 307 && code != 308) {
+                throw IOException("GitHub answered " + code)
+            }
+            val tag = loc.substringAfter("/releases/tag/", "")
+                .substringBefore("?").substringBefore("#").trim().removePrefix("v")
+            if (tag.isEmpty() || !Regex("[0-9]+(\\.[0-9]+)*").matches(tag)) {
+                throw IOException("GitHub did not say which release is latest")
+            }
+            if (!isNewer(tag, current(ctx))) return null
+            return UpdateInfo(
+                version = tag,
+                notes = "",
+                apkUrl = DOWNLOAD_BASE + "v" + tag + "/CallRecorder-" + tag + ".apk",
+                pageUrl = "https://github.com/" + REPO + "/releases/tag/v" + tag
             )
         } finally {
             c.disconnect()
@@ -127,32 +204,50 @@ object Updates {
             dir.mkdirs()
             val out = File(dir, "CallRecorder-" + info.version + ".apk")
             val part = File(out.path + ".part")
+            var last: Exception? = null
             try {
-                val c = URL(info.apkUrl).openConnection() as HttpURLConnection
-                c.connectTimeout = 15_000
-                c.readTimeout = 30_000
-                c.setRequestProperty("User-Agent", UA)
-                try {
-                    val code = c.responseCode
-                    if (code != 200) throw IOException("Download failed (" + code + ")")
-                    val total = c.contentLengthLong
-                    var done = 0L
-                    c.inputStream.use { input ->
-                        part.outputStream().use { sink ->
-                            val buf = ByteArray(64 * 1024)
-                            while (true) {
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                sink.write(buf, 0, n)
-                                done += n
-                                if (total > 0) onProgress(((done * 100) / total).toInt())
+                for (attempt in 1..3) {
+                    try {
+                        val c = URL(info.apkUrl).openConnection() as HttpURLConnection
+                        c.connectTimeout = 20_000
+                        c.readTimeout = 30_000
+                        c.useCaches = false
+                        c.setRequestProperty("User-Agent", UA)
+                        try {
+                            val code = c.responseCode
+                            if (code != 200) throw IOException("Download failed (" + code + ")")
+                            onProgress(0)
+                            val total = c.contentLengthLong
+                            var done = 0L
+                            c.inputStream.use { input ->
+                                part.outputStream().use { sink ->
+                                    val buf = ByteArray(64 * 1024)
+                                    while (true) {
+                                        val n = input.read(buf)
+                                        if (n < 0) break
+                                        sink.write(buf, 0, n)
+                                        done += n
+                                        if (total > 0) onProgress(((done * 100) / total).toInt())
+                                    }
+                                }
                             }
+                        } finally {
+                            c.disconnect()
+                        }
+                        if (part.length() < 1024 * 1024) throw IOException("The downloaded file is too small")
+                        last = null
+                        break
+                    } catch (e: Exception) {
+                        last = e
+                        AppLog.d(ctx, "Update download attempt " + attempt + " failed: " + e.message)
+                        try { if (part.exists()) part.delete() } catch (t: Exception) { }
+                        if (attempt < 3) {
+                            try { Thread.sleep(1000L * attempt) } catch (t: InterruptedException) { }
                         }
                     }
-                } finally {
-                    c.disconnect()
                 }
-                if (part.length() < 1024 * 1024) throw IOException("The downloaded file is too small")
+                val err = last
+                if (err != null) throw err
                 if (out.exists()) out.delete()
                 if (!part.renameTo(out)) {
                     part.copyTo(out, true)

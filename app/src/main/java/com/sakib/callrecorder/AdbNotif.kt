@@ -91,11 +91,18 @@ object AdbNotif {
      */
     fun refresh(ctx: Context) {
         val app = ctx.applicationContext
+        Notifs.ensureChannels(app)
         val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val prefs = Prefs(app)
         if (!prefs.adbEnabled) {
             resetFlow()
             try { nm.cancel(ID) } catch (t: Throwable) { }
+            return
+        }
+        // Android 13 and newer drop the notification without the permission. The screens show a
+        // warning and an Allow button, so here it is enough to record why nothing is visible.
+        if (!Notifs.canPostAdb(app)) {
+            AppLog.d(app, "ADB notification is blocked: notifications are not allowed for this app")
             return
         }
         val b = NotificationCompat.Builder(app, Notifs.CH_ADB)

@@ -55,6 +55,14 @@ object Intents {
         return i
     }
 
+    /** This app's notification settings page, where notifications and the ADB channel can be allowed. */
+    fun notificationSettings(ctx: Context): Intent {
+        val i = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        i.putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return i
+    }
+
     fun accessibilitySettings(): Intent {
         val i = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

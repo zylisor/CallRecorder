@@ -1,10 +1,14 @@
 package com.sakib.callrecorder
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,6 +55,13 @@ fun AdbScreen(onBack: () -> Unit) {
     val tick = AppState.adbTick
     @Suppress("UNUSED_VARIABLE")
     val resume = AppState.resumeTick
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted && Build.VERSION.SDK_INT >= 33) {
+            Intents.open(ctx, Intents.notificationSettings(ctx), false)
+        }
+        AdbNotif.refresh(ctx.applicationContext)
+        AppState.adbTick++
+    }
 
     fun run(block: () -> String) {
         if (busy) return
@@ -89,6 +100,31 @@ fun AdbScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            if (prefs.adbEnabled && !Notifs.canPostAdb(ctx)) {
+                Spacer(Modifier.height(10.dp))
+                SettingsCard {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            "Notifications are blocked for this app. Android 13 and newer need " +
+                                "your permission before the 'ADB connection' notification (the " +
+                                "pairing steps) can show.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = {
+                            if (Build.VERSION.SDK_INT >= 33 &&
+                                !Perm.has(ctx, Manifest.permission.POST_NOTIFICATIONS)
+                            ) {
+                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                Intents.open(ctx, Intents.notificationSettings(ctx), false)
+                            }
+                        }) { Text("Allow notifications") }
+                    }
+                }
+            }
 
             SectionTitle("The full guide (read this once)")
             SettingsCard {

@@ -22,8 +22,8 @@ android {
         applicationId = "com.sakib.callrecorder"
         minSdk = 29
         targetSdk = 35
-        versionCode = 35
-        versionName = "1.5.10"
+        versionCode = 36
+        versionName = "1.5.11"
     }
 
     signingConfigs {
