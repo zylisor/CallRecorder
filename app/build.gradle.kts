@@ -109,7 +109,7 @@ dependencies {
     // The app's own ADB client: pairs with this phone's Wireless debugging and opens a shell as
     // uid 2000, so method D works without the Shizuku app. Apache-2.0.
     implementation("com.flyfishxu:kadb:1.3.0")
-    implementation("com.squareup.okio:okio:3.9.1")
+    implementation("com.squareup.okio:okio:3.18.2")
     implementation("androidx.core:core-ktx:1.13.1")
     // Folder chooser support: recordings are copied into the folder the user picks.
     implementation("androidx.documentfile:documentfile:1.0.1")
